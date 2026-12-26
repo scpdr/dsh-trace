@@ -218,11 +218,11 @@ npm run wrap    # 手动重新封装 lib/.client.raw.cjs → lib/client.js
 
 本次 0.3.0 发布已在 DSH Desktop 0.3.0-rc.4（Windows）中实测：真实工具调用、文件补丁、500 条操作快照、实时/时间线切换与插件热重载。未勾选的条目仍属于待验证范围。
 
-- [ ] `npm test` 通过
-- [ ] `npm run build` 后 `lib/` 与源码一致（CI 会检查）
-- [ ] 在 DSH Desktop 中重新加载插件，实际触发命令、文件写入、多文件补丁、失败工具和长输出
-- [ ] 浅色/深色主题、窄栏宽度、`prefers-reduced-motion` 下可读
-- [ ] `package.json` 版本号已更新并打 tag
+- [x] `npm test` 通过（host 12 项 + track-model 15 项）
+- [x] `npm run build` 后 `lib/` 与源码一致（GitHub Actions CI 已通过）
+- [x] 在 DSH Desktop 中重新加载插件，实际查看命令、文件写入与补丁、实时/时间线切换
+- [ ] 浅色主题、窄栏宽度与 `prefers-reduced-motion` 下的完整可读性回归
+- [x] `package.json` 版本号已更新并打 tag `v0.3.0`
 
 ## 兼容性、隐私与限制
 

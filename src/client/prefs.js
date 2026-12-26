@@ -1,14 +1,16 @@
 /** Shared between the React panel and the plugin's auto-open controller. */
 export const PREF_AUTO_OPEN = 'dsh-agent-ops:auto-open'
 export const PREF_AUTO_FOLLOW = 'dsh-agent-ops:auto-follow'
+export const PREF_MODE = 'dsh-agent-ops:mode'
 export const PREF_EVENT = 'dsh-agent-ops:pref'
 
 export function readPref(key, fallback) {
   try {
     const raw = window.localStorage.getItem(key)
+    if (raw === null) return fallback
     if (raw === 'true') return true
     if (raw === 'false') return false
-    return fallback
+    return typeof fallback === 'string' ? raw : fallback
   } catch {
     return fallback
   }

@@ -1,7 +1,7 @@
 {
   "name": "dsh-agent-ops",
-  "version": "0.1.0",
-  "description": "Agent Ops — a JetBrains-inspired live operation timeline for DeepSeek Harness.",
+  "version": "0.2.0",
+  "description": "Agent Ops — a JetBrains-inspired live IDE and operation timeline for DeepSeek Harness.",
   "license": "MIT",
   "author": "scpdr",
   "homepage": "https://github.com/scpdr/dsh-agent-ops#readme",
@@ -40,7 +40,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --watch",
-    "test": "node test/host.test.mjs",
+    "test": "node test/host.test.mjs && node test/track-model.test.mjs",
     "wrap": "node scripts/wrap.mjs",
     "prepack": "node scripts/build.mjs"
   },

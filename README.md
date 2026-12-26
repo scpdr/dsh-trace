@@ -2,10 +2,10 @@
   <img src="./icon.svg" alt="Agent Ops" width="92" />
 </p>
 
-<h1 align="center">Agent Ops · DSH 操作时间线</h1>
+<h1 align="center">Agent Ops · DSH 实时操作面板</h1>
 
 <p align="center">
-  把 Agent 的每一次命令、文件读写、代码修改和工具调用，变成 DSH 右侧一条实时、可读、可搜索的时间线。
+  把 Agent 的每一次推理、命令、文件写入、代码修改和工具调用，变成 DSH 右侧一个会“呼吸”的 JetBrains 风格工作区。
 </p>
 
 <p align="center">
@@ -16,55 +16,49 @@
 </p>
 
 <p align="center">
-  <img src="./docs/panel.png" alt="Agent Ops 在 DSH 右侧边栏实时展示操作" width="360" />
+  <img src="./docs/panel.png" alt="Agent Ops 在 DSH 右侧边栏实时展示正在生成的操作" width="360" />
 </p>
 
-> 上图是在 DSH Desktop 中实际运行本插件的截图：右侧独立标签页实时展示正在执行的 `cua_run_code`、文件读取、结果输出和状态栏。
+> 上图是在 DSH Desktop 中实际运行本插件的截图：右侧 **实时** 工作区正在展示 `cua_run_code` 的流式输入，底部同时保留可展开的执行轨迹。另有 [时间线视图截图](docs/timeline.png)。
 
 ## 为什么是 Agent Ops
 
-Agent 干活时，过程通常淹没在很长的对话里：命令滚过去了，补丁只剩一句“已修改”，失败的输出要翻很久。Agent Ops 把这些过程重新组织成一个 **JetBrains 工具窗口式的操作面板**：
+Agent 干活时，过程通常淹没在很长的对话里：命令滚过去了，补丁只剩一句“已修改”，失败的输出要翻很久。Agent Ops 把这些过程做成一个 **像 IDE 一样的右侧工作区**：
 
-- 每个操作是一张独立卡片，有图标、工具名、动作摘要、状态、耗时、时间戳和调用 ID。
-- 正在执行的操作有呼吸指示、计时器和扫描光带；完成后原地更新为成功或失败，不会闪成一条新记录。
-- 终端命令保留命令文本、工作目录、退出码、stdout/stderr 和后台任务信息。
-- 文件写入、编辑和补丁在工具返回了 diff 时直接渲染增删行；运行中的编辑会先用调用参数生成“预演 diff”，结果回来后自动替换为真实变更。
-- 所有记录来自 DSH 的只读会话投影，不拦截工具、不修改会话日志、不改变 Agent 的行为。
+- **实时**：当前正在生成的推理、文件内容和命令直接出现在一块“编辑器”里；等待时还能看到光标、打字动画和生成中的代码。
+- **时间线**：完整记录每一次操作，支持搜索、筛选、Turn 分组、Diff、真实输出和 Markdown 导出。
+- **两副视角，一个面板**：实时看“现在正在写什么”，时间线看“这一整轮到底做了什么”，顶部一键切换。
 
 ## 功能
 
-### 实时操作流
+### 实时工作区（Live Editor）
 
-- **覆盖工具**：`pwsh` / `bash` / `shell`、`read` / `write` / `edit` / `apply_patch`、`grep` / `glob`、`web_search` / `web_fetch`、`subagent` / `workflow` / 团队任务，以及 `cua_run_code`、`todo_write`、`present` 等。未识别的工具会归入“其他”，同样展示输入和输出。
-- **状态生命周期**：`running` → `done` / `error`，支持后台任务完成后的回填；卡片头部会显示最终状态。
-- **Turn 分组**：按用户轮次分段，显示每轮的用户提示和操作计数，方便回看“这一轮 Agent 做了什么”。
-- **活动概览**：顶部状态胶囊（LIVE / IDLE）、统计磁贴（全部 / 完成 / 执行中 / 失败）和随操作类型着色的活动刻度条。
-- **状态栏**：显示实时同步状态、操作总数和投影名 `agentOperations`。
+- **文件实时预览**：`write` / `edit` / `apply_patch` 的参数一到达就解析出草稿 diff；多文件补丁显示标签页，正在流式写入的文件自动切到前台，支持在标签间手动切换。
+- **类 JetBrains 编辑器细节**：面包屑路径、文件图标与类型徽标、行号、旧/新双行号、增删背景色和轻量的语法着色；Markdown、JS/TS/JSX/TSX、JSON、CSS、HTML、Python、Shell、PowerShell、YAML、SQL 等常见扩展名都可识别。
+- **打字机节奏**：新增文本按光标位置逐字出现，光标做柔和的呼吸闪烁，不闪烁时不会抢注意力；流式内容停止后自动补齐全文，`prefers-reduced-motion` 下直接展示。
+- **流式工具调用**：命令、检索或任意其他工具在参数生成期间就能看到草稿标题、路径/命令/查询和实时字符数，不必等结果返回。
+- **推理与文本**：展示正在书写的分析/说理段落，以及“模型正在准备下一步”的占位状态，界面不会在思考间隙突然空白。
+- **命令输出与控制台**：命令结束时切换到终端视图，显示工作目录、退出码、stdout/stderr 和长输出降级。
+- **最近操作抽屉**：底部“执行轨迹”状态条始终显示总数和最新操作；点击“最近操作”可展开最近 8 条，点击任意一条进入完整时间线。
+- **自动跟随**：打开时自动跟随最新内容/代码位置；向上滚动后暂停，回到底部自动恢复。可在标题栏切换。
 
-### 命令、文件与 Diff
+### 操作时间线（Timeline）
 
-- **终端卡片**：命令块带等宽字体、执行目录、运行时长、退出码、复制命令按钮；输出区域保留行结构，区分普通输出与错误输出。
-- **文件卡片**：读取展示路径和内容预览；写入/编辑/补丁展示路径、变更文件数和增删统计。
-- **Diff 视图**：真实 diff 用绿/红底色和旧/新行号列显示，自动识别新增、修改、删除文件；没有真实 diff 时从调用参数还原预演 diff，并明确标注“预演”。
-- **长内容降级**：大 diff 默认只渲染前 120 行，可一键展开到 600 行；更长的内容由 host 截断，保证侧栏流畅。
-- **复制**：可复制命令、路径、调用 ID、输出、单个操作的 Markdown 摘要，或整个会话的 Markdown 摘要。
+- **覆盖工具**：`pwsh` / `bash` / `shell`、`read` / `write` / `edit` / `apply_patch`、`grep` / `glob`、`web_search` / `web_fetch`、`subagent` / `workflow` / 团队任务，以及 `cua_run_code`、`todo_write`、`present` 等。未识别的工具归入“其他”，同样展示输入和输出。
+- **卡片与分组**：每项操作有图标、工具名、动作摘要、状态、耗时、时间戳和调用 ID；按用户轮次分组，支持折叠。
+- **状态生命周期**：`running` → `done` / `error`，支持后台任务完成后的回填；当前运行项有脉冲指示与实时计时器。
+- **Diff 与终端**：真实 diff 优先；没有真实 diff 时显示调用参数生成的预演并明确标注。终端卡片保留命令、cwd、退出码、stdout/stderr、后台任务信息和输出折叠。
+- **活动概览**：顶部状态胶囊（LIVE / STREAM / IDLE）和分类/状态统计磁贴，随操作类型着色的活动刻度条。
+- **搜索与筛选**：全部 / 文件 / 命令 / 检索 / 其他分类芯片；点击统计磁贴按状态过滤；搜索高亮工具名、摘要、路径、命令、URL、查询词、调用 ID 和输出。
+- **复制与摘要**：可复制命令、路径、调用 ID、输出，或某一项/整个会话的 Markdown 摘要。
 
-### 搜索与筛选
+### 与 DSH 的融合
 
-- 顶部分类芯片：**全部 / 文件 / 命令 / 检索 / 其他**，带数量。
-- 点击统计磁贴可按状态筛选，再点一次取消。
-- 搜索覆盖工具名、动作摘要、路径、命令、URL、查询词、描述、调用 ID 及输出前 4000 字符；匹配文本高亮显示。
-- `/` 聚焦搜索框，`Esc` 关闭设置面板；输入框内按 `Esc` 可清空搜索。
-- 提供“跳到最新”浮动按钮；手动向上滚动会暂停自动跟随，滚回底部后恢复。
-
-### 与 DSH 右侧边栏的融合
-
-- 作为右侧边栏的独立标签页 **Agent Ops** 注册，不占用对话栏，也不替换任何内置页面。
-- 首次检测到某个会话有操作时自动打开一次；之后尊重用户的标签选择，不会每来一个操作就抢焦点。可在齿轮设置中关闭“自动打开面板”。
-- 标签标题带运行状态小圆点；面板宽度随右侧边栏自适应（容器查询 + 窄栏紧凑模式）。
-- 支持跟随最新操作（默认开）、折叠全部操作、复制 Markdown 摘要。
+- 作为右侧边栏独立标签页 **Agent Ops** 注册，不占用对话栏，也不替换内置页面。
+- 首次检测到某个会话有操作时自动打开一次；之后尊重用户的标签选择，不会每个操作都抢焦点。可在齿轮设置中关闭“自动打开面板”。
+- 标签标题带运行状态小圆点；面板随右侧边栏宽度自适应（容器查询 + 窄栏紧凑模式）。
 - 通过 Shadow DOM 隔离样式，颜色使用 DSH 的 `--dsw-*` 语义 token，并跟随浅色/深色主题。
-- 动效包括运行卡片扫光、活动脉冲、列表入场、展开/收起、按钮反馈和复制成功 toast；尊重 `prefers-reduced-motion`。
+- 动效包括卡片扫光、活动脉冲、列表入场、光标呼吸、打字机揭示、按钮反馈和复制成功 toast；尊重 `prefers-reduced-motion`。
 
 ## 安装
 
@@ -93,7 +87,8 @@ npm test
 
 1. 打开任意一个已有操作记录或新建的会话。
 2. Agent 第一次调用工具时，右侧会自动出现 **Agent Ops** 标签页；也可以点右侧栏的 `+` 手动打开。
-3. 如果标签页被关闭，下次有操作时它不会强行弹出（同一会话只自动打开一次）；可点 `+` 再次打开，或在齿轮里重新开启“自动打开面板”。
+3. 默认进入 **实时** 视图；点顶部的 **时间线** 查看全部操作与搜索筛选，再点回 **实时**。
+4. 如果标签页被关闭，下次有操作时它不会强行弹出（同一会话只自动打开一次）；可点 `+` 再次打开，或在齿轮里重新开启“自动打开面板”。
 
 ### 更新
 
@@ -104,17 +99,28 @@ npm run build
 npm test
 ```
 
-DSH Desktop 热加载插件更新；如果界面没有刷新，切换一次会话或重启 DSH 即可。
+DSH Desktop 热加载插件更新；如果界面没有刷新，切换一次会话、按 `Ctrl+R` 或重启 DSH 即可。
 
 ## 使用
 
-1. **看过程**：在右侧 Agent Ops 面板里，新的操作会从底部进入；运行中的卡片显示“执行中”和动态计时器。
-2. **看细节**：点击卡片标题栏展开/收起；点击输出右上角“输出”折叠长输出；终端卡片可展开完整命令和 stdout/stderr。
-3. **找操作**：点分类芯片或在搜索框输入路径、命令关键字、工具名、`callId`；命中的文本会高亮。
-4. **看状态**：点“完成 / 执行中 / 失败”统计磁贴，只看对应状态的操作。
-5. **带走结果**：在卡片底部复制命令、路径、调用 ID、输出或该项的 Markdown 摘要；在齿轮菜单里复制整个会话摘要。
+1. **看现在**：实时视图会显示正在推理的段落、正在生成的文件草稿或工具输入。多文件补丁期间，新文件会自动切到前台，也可以点文件标签手动查看。
+2. **看结果**：工具返回后，同一块区域原地切换为真实修改后的 Diff、命令输出或错误信息，不会把正在看的内容突然重置成空列表。
+3. **看历史**：展开底部“最近操作”抽屉快速扫最近 8 条；或切到 **时间线** 查看完整 Turn 分组、搜索、筛选和导出。
+4. **自动跟随**：打开标题栏右侧的跟随开关后，新内容会保持滚到底部/最新行；向上滚动会暂停，点“跳回最新”或滚回底部恢复。
+5. **带走结果**：在时间线卡片底部复制命令、路径、调用 ID、输出或该项 Markdown；在齿轮菜单复制整轮摘要。
 
-### 卡片字段速查
+### 实时阶段速查
+
+| 阶段 | 你在面板里看到什么 |
+| --- | --- |
+| 推理 | “正在思考”的虚线占位、逐字出现的文本和光标 |
+| 写文件 / 编辑 / 补丁 | 文件标签页、面包屑、新增/删除/上下文行、旧/新行号和实时字符数 |
+| 参数未完整到达 | 已经解析出的字段先显示并逐字增长，不会因为 JSON 暂时不合法而整块消失 |
+| 命令运行中 | 命令块、工作目录和扫描光带；完成后原地切为控制台输出 |
+| 普通工具调用 | 工具图标、标题、目标路径/命令/查询和实时生成状态 |
+| 等待下一步 | “模型正在准备下一步”占位与骨架线，避免界面空白 |
+
+### 时间线字段速查
 
 | 字段 | 说明 |
 | --- | --- |
@@ -131,13 +137,17 @@ DSH Desktop 热加载插件更新；如果界面没有刷新，切换一次会�
 ## 架构
 
 ```
-src/index.js          Host：只读 session projection `agentOperations`
-src/client/index.jsx  Client：右侧边栏标签页、搜索、Diff、动画与主题样式
-src/client/prefs.js   本地偏好（自动打开、自动跟随）
-scripts/build.mjs     构建 lib/index.js 与 lib/client.js
-scripts/wrap.mjs      把 esbuild 的 CJS 输出包成 DSH 客户端插件 envelope
-test/host.test.mjs    Projection reducer 的单元测试
-lib/                  可直接加载的发布产物（已提交）
+src/index.js                Host：只读 session projection `agentOperations`
+src/client/index.jsx        Client：右侧边栏标签页、模式切换与实时订阅根组件
+src/client/track-model.js   纯数据层：流式 JSON 修复、草稿 Diff、live store 与阶段推导
+src/client/track-view.jsx  实时编辑器 / 时间线 / 文件与代码渲染
+src/client/styles-track.js  JetBrains 风格实时工作区样式
+src/client/prefs.js         本地偏好（自动打开、自动跟随）
+scripts/build.mjs           构建 lib/index.js 与 lib/client.js
+scripts/wrap.mjs            把 esbuild 的 CJS 输出包成 DSH 客户端插件 envelope
+test/host.test.mjs          Projection reducer 的单元测试
+test/track-model.test.mjs   流式解析、Diff、阶段推导、逐字揭示的单元测试
+lib/                        可直接加载的发布产物（已提交）
 ```
 
 ### Host 半部
@@ -151,52 +161,52 @@ lib/                  可直接加载的发布产物（已提交）
 ### Client 半部
 
 - 通过 `ctx.inject(['sidebarRight', 'sidebarRightTabs'], ...)` 注入右侧边栏能力。
-- 注册标签 kind `agent-operations`、tab id `dsh-agent-ops:agent-operations`，并挂载：
-  - `sidebar.right.pane.tab`：`AgentOpsPanel`
-  - `sidebar.right.pane.tab.title`：`AgentOpsTitle`（带运行中状态点）
-- 用 `sessions.binding(sessionId).session.projections.faceOf('agentOperations')` 订阅 wire 视图，实现实时更新。
-- 用 `sidebarRight.openTab(...)` 在每个会话首次出现操作时自动打开一次；`localStorage` 持久化“自动打开”和“自动跟随”偏好，并跨标签页同步。
-- 用 Shadow DOM 隔离全部 CSS，所有颜色/圆角/边框回退到 DSH 主题 token（`--dsw-alias-*` 等），自动适配浅色、深色和自定义主题。
-- 所有动画基于 CSS transform/opacity 或低成本的伪元素扫光，并尊重 `prefers-reduced-motion: reduce`。
+- 注册标签 kind `agent-operations`、tab id `dsh-agent-ops:agent-operations`，并挂载 `sidebar.right.pane.tab` 与带运行中状态点的 `sidebar.right.pane.tab.title`。
+- 时间线使用 `sessions.binding(sessionId).session.projections.faceOf('agentOperations')` 订阅 wire 视图。
+- 实时模式另外经 `sessions` 服务订阅当前会话的原始事件流（`assistant/chunk`、`tool/call`、`tool/result` 等）来构建 live stage；事件流不可用时会退回到投影里最近一项操作，不影响时间线。
+- 注册标签 kind `agent-operations`、tab id `dsh-agent-ops:agent-operations`；用 `sidebarRight.openTab(...)` 在每个会话首次出现操作时自动打开一次；`localStorage` 持久化“自动打开”和“自动跟随”偏好并跨标签页同步。
+- 用 Shadow DOM 隔离全部 CSS，颜色/圆角/边框回退到 DSH 主题 token（`--dsw-alias-*` 等），自动适配浅色、深色和自定义主题。
+- 所有动画基于 CSS transform/opacity、requestAnimationFrame 或低成本的伪元素扫光，并尊重 `prefers-reduced-motion: reduce`。
 
 ### 数据流
 
 ```
-DSH session event log
-        │  （只读）
-        ▼
-Host projection `agentOperations` ── wire view ──▶ Client `faceOf(...).subscribe`
-                                                         │
-                                                         ▼
-                                         右侧边栏 Agent Ops 面板
-                                         卡片 / Diff / 搜索 / 复制
+DSH session event log ──（只读）──▶ Host projection `agentOperations`
+        │                                    │ wire view
+        │                                    ▼
+        └─ 实时会话事件流 ──▶ live store ──▶ 右侧边栏 Agent Ops
+                                             ├─ 实时：编辑器 / 草稿 Diff / 控制台 / 最近操作抽屉
+                                             └─ 时间线：卡片 / 搜索 / 筛选 / 复制与导出
 ```
 
 ## 开发与测试
 
 ```bash
-npm run dev     # 监听 src/client 变化，增量构建 lib/client.js
+npm run dev     # 监听 src/client 变化，增量重建 lib/client.js
 npm run build   # 构建 host 副本 + client bundle
-npm test        # node:test：host projection reducer 测试
+npm test        # node:test：host reducer + track-model 单元测试
 npm run wrap    # 手动重新封装 lib/.client.raw.cjs → lib/client.js
 ```
+
+> 在受限的自动化环境里，若 esbuild 的 JS API 因 `spawn EPERM` 无法启动，可直接用同目录的 `node_modules/@esbuild/win32-x64/esbuild.exe` 执行上面的客户端打包命令，再执行 `npm run wrap`（Windows 示例；其他平台使用对应的 `@esbuild/<platform>-<arch>` 二进制）。
 
 发布前检查清单：
 
 - [ ] `npm test` 通过
 - [ ] `npm run build` 后 `lib/` 与源码一致（CI 会检查）
-- [ ] 在 DSH Desktop 中重新加载插件，实际触发命令、文件修改、失败工具和长输出
+- [ ] 在 DSH Desktop 中重新加载插件，实际触发命令、文件写入、多文件补丁、失败工具和长输出
 - [ ] 浅色/深色主题、窄栏宽度、`prefers-reduced-motion` 下可读
 - [ ] `package.json` 版本号已更新并打 tag
 
 ## 兼容性、隐私与限制
 
 - **只读**：Agent Ops 不会拦截、重放或修改任何工具调用，也不会向模型注入任何内容。
-- **无遥测、无网络请求**：插件本身不发起网络请求；所有操作数据来自当前会话的本地投影。只有用户主动点击“复制”时才会写入系统剪贴板。
+- **无遥测、无网络请求**：插件本身不发起网络请求；所有操作数据来自当前会话的本地状态。只有用户主动点击“复制”时才会写入系统剪贴板。
 - **仅当前会话**：每个会话的投影相互独立；不会跨会话展示操作。
 - **历史范围**：最多保留最近 500 条操作和 250 个轮次；超长输出/diff 会被截断并显示省略提示。
 - **不是交互式终端**：终端卡片是执行记录与输出查看器，不能在其中输入 stdin。
-- **兼容窗口**：面向 DSH Desktop 0.3.0-rc.4 的 sidebar-right / projection 接口；DSH 后续版本若调整 API 可能需要更新。
+- **实时草稿与最终结果可能有差异**：实时视图显示的是从流式参数/事件推导出的草稿；工具返回后以真实 Diff 和输出为准。
+- **兼容窗口**：面向 DSH Desktop 0.3.0-rc.4 的 sidebar-right / projection / session 事件接口；DSH 后续版本若调整 API 可能需要更新。
 - **未在 macOS/Linux 的 DSH 桌面端单独验证**；构建与 CI 在 Linux 上运行，实际 UI 验证在 Windows 完成。
 
 ## 许可证
@@ -205,7 +215,7 @@ npm run wrap    # 手动重新封装 lib/.client.raw.cjs → lib/client.js
 
 ## English
 
-**Agent Ops** is a DSH plugin that adds a JetBrains-inspired **live operation timeline** to the right sidebar. It turns the session's tool calls into readable cards with commands, outputs, file changes, unified diffs, status, timing and copy actions. Search, category/status filters, turn grouping, auto-open/auto-follow preferences and light/dark DSH theming are built in. The host half is a read-only additive session projection (`agentOperations`); the client half registers the `Agent Ops` right-sidebar tab. No network calls, no telemetry, no tool interception.
+**Agent Ops** is a DSH plugin that adds a JetBrains-inspired **live workspace** to the right sidebar. In **Live** view it shows what the agent is doing *right now* — streamed reasoning prose, partially generated file contents with line numbers and syntax highlighting, file tabs, typewriter reveal and a blinking caret, tool-call drafts, and command console output. A dock at the bottom expands to the most recent operations. **Timeline** view keeps the full searchable history: cards with commands, outputs, file changes, unified diffs, status, timing and copy actions. Search, category/status filters, turn grouping, auto-open/auto-follow preferences and light/dark DSH theming are built in. The host half is a read-only additive session projection (`agentOperations`); the client half registers the `Agent Ops` right-sidebar tab and reads the current session's event stream for live stages. No network calls, no telemetry, no tool interception.
 
 Tested with DSH Desktop 0.3.0-rc.4 on Windows. Build with Node.js 22+:
 

@@ -8,13 +8,16 @@ import React, {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { STYLES } from './styles.js'
+import { TRACK_STYLES } from './styles-track.js'
 import {
   PREF_AUTO_FOLLOW,
   PREF_AUTO_OPEN,
   PREF_EVENT,
+  PREF_MODE,
   readPref,
   writePref,
 } from './prefs.js'
+import { ModeSwitch, TrackView } from './track-view.jsx'
 
 export const name = 'dsh-agent-ops'
 export const inject = ['slots', 'sessions']
@@ -917,13 +920,11 @@ function LoadingView() {
   )
 }
 
-function AgentOpsView({ sessions, sessionId }) {
-  const snapshot = useProjection(sessions, sessionId)
+function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFollow }) {
   const operations = Array.isArray(snapshot?.operations) ? snapshot.operations : EMPTY
   const turns = Array.isArray(snapshot?.turns) ? snapshot.turns : EMPTY
 
   const [autoOpen, setAutoOpen] = useState(() => readPref(PREF_AUTO_OPEN, true))
-  const [autoFollow, setAutoFollow] = useState(() => readPref(PREF_AUTO_FOLLOW, true))
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
   const [category, setCategory] = useState('all')
@@ -1012,11 +1013,9 @@ function AgentOpsView({ sessions, sessionId }) {
   useEffect(() => {
     const onPref = (event) => {
       if (event?.detail?.key === PREF_AUTO_OPEN) setAutoOpen(event.detail.value === true)
-      if (event?.detail?.key === PREF_AUTO_FOLLOW) setAutoFollow(event.detail.value === true)
     }
     const onStorage = (event) => {
       if (event.key === PREF_AUTO_OPEN) setAutoOpen(event.newValue !== 'false')
-      if (event.key === PREF_AUTO_FOLLOW) setAutoFollow(event.newValue !== 'false')
     }
     window.addEventListener(PREF_EVENT, onPref)
     window.addEventListener('storage', onStorage)
@@ -1195,12 +1194,6 @@ function AgentOpsView({ sessions, sessionId }) {
     writePref(PREF_AUTO_OPEN, next)
   }
 
-  const setAutoFollowPref = (next) => {
-    setAutoFollow(next)
-    writePref(PREF_AUTO_FOLLOW, next)
-    if (next) scrollToLatest(true)
-  }
-
   const copySessionSummary = () => {
     const markdown = buildSessionSummary(snapshot, sessionId, Date.now())
     copy('summary', markdown)
@@ -1243,9 +1236,10 @@ function AgentOpsView({ sessions, sessionId }) {
           <span className="brand-mark"><Icon name="ops" size={16} strokeWidth={2.1} /></span>
           <span className="brand-copy">
             <span className="brand-name">Agent Ops</span>
-            <span className="brand-sub">操作时间线</span>
+            <span className="brand-sub">{mode === 'track' ? '实时操作' : '操作时间线'}</span>
           </span>
         </div>
+        <ModeSwitch mode={mode} onModeChange={onModeChange} />
         <span className={`live-badge ${stats.running > 0 ? 'is-live' : ''}`}>
           <span className="live-dot" />
           {stats.running > 0 ? 'LIVE' : 'IDLE'}
@@ -1257,7 +1251,7 @@ function AgentOpsView({ sessions, sessionId }) {
           title={autoFollow ? '自动跟随：开' : '自动跟随：关'}
           aria-label="切换自动跟随"
           aria-pressed={autoFollow}
-          onClick={() => setAutoFollowPref(!autoFollow)}
+          onClick={onToggleAutoFollow}
         >
           <Icon name="follow" size={15} />
         </button>
@@ -1472,7 +1466,7 @@ function AgentOpsView({ sessions, sessionId }) {
                 <span className="setting-label">自动跟随最新操作</span>
                 <span className="setting-desc">滚动到底部时跟随新事件与实时输出</span>
               </div>
-              <Switch checked={autoFollow} onChange={() => setAutoFollowPref(!autoFollow)} label="自动跟随最新操作" />
+              <Switch checked={autoFollow} onChange={onToggleAutoFollow} label="自动跟随最新操作" />
             </div>
             <div className="settings-actions">
               <button type="button" className="settings-action" onClick={copySessionSummary}>
@@ -1482,13 +1476,84 @@ function AgentOpsView({ sessions, sessionId }) {
                 <Icon name="chevron" size={13} />折叠全部操作
               </button>
             </div>
-            <div className="settings-foot">Agent Ops 0.1.0 · 只读会话投影</div>
+            <div className="settings-foot">Agent Ops 0.2.0 · 只读会话投影</div>
           </div>
         </>
       )}
 
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
+  )
+}
+
+function normalizeMode(value) {
+  return value === 'timeline' ? 'timeline' : 'track'
+}
+
+/**
+ * Owns the projection and the preferences shared by both workspace views.
+ * The default "track" view streams generated code like an IDE editor; the
+ * "timeline" view keeps the complete durable operation log one click away.
+ */
+function AgentOpsView({ sessions, sessionId }) {
+  const snapshot = useProjection(sessions, sessionId)
+  const operations = Array.isArray(snapshot?.operations) ? snapshot.operations : EMPTY
+  const [mode, setMode] = useState(() => normalizeMode(readPref(PREF_MODE, 'track')))
+  const [autoFollow, setAutoFollow] = useState(() => readPref(PREF_AUTO_FOLLOW, true))
+
+  useEffect(() => {
+    const onPref = (event) => {
+      if (event?.detail?.key === PREF_MODE) setMode(normalizeMode(event.detail.value))
+      if (event?.detail?.key === PREF_AUTO_FOLLOW) setAutoFollow(event.detail.value === true)
+    }
+    const onStorage = (event) => {
+      if (event.key === PREF_MODE) setMode(normalizeMode(event.newValue))
+      if (event.key === PREF_AUTO_FOLLOW) setAutoFollow(event.newValue !== 'false')
+    }
+    window.addEventListener(PREF_EVENT, onPref)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener(PREF_EVENT, onPref)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
+
+  const onModeChange = useCallback((nextMode) => {
+    const next = normalizeMode(nextMode)
+    setMode(next)
+    writePref(PREF_MODE, next)
+  }, [])
+
+  const onToggleAutoFollow = useCallback(() => {
+    const next = !autoFollow
+    setAutoFollow(next)
+    writePref(PREF_AUTO_FOLLOW, next)
+  }, [autoFollow])
+
+  if (mode === 'track') {
+    return (
+      <TrackView
+        sessions={sessions}
+        sessionId={sessionId}
+        snapshot={snapshot}
+        loadingNode={<LoadingView />}
+        emptyState={<EmptyState noMatch={false} onReset={() => {}} listening />}
+        mode={mode}
+        onModeChange={onModeChange}
+        autoFollow={autoFollow}
+        onToggleAutoFollow={onToggleAutoFollow}
+      />
+    )
+  }
+
+  return (
+    <TimelineView
+      snapshot={snapshot}
+      mode={mode}
+      onModeChange={onModeChange}
+      autoFollow={autoFollow}
+      onToggleAutoFollow={onToggleAutoFollow}
+    />
   )
 }
 
@@ -1523,7 +1588,7 @@ function AgentOpsPanel(props) {
     if (!styleEl) {
       styleEl = document.createElement('style')
       styleEl.setAttribute('data-agent-ops-style', '')
-      styleEl.textContent = STYLES
+      styleEl.textContent = STYLES + TRACK_STYLES
       shadow.appendChild(styleEl)
     }
     let mountEl = shadow.querySelector('[data-agent-ops-mount]')
@@ -1562,6 +1627,27 @@ function AgentOpsPanel(props) {
 
 function readAutoOpen() {
   return readPref(PREF_AUTO_OPEN, true)
+}
+
+/**
+ * Look at the tail of the transient Assistant feed for a tool call in
+ * progress. This lets the page open as soon as code or a command starts
+ * streaming, before the durable operation projection catches up.
+ */
+function hasLiveToolCall(eventWindow) {
+  const entries = eventWindow?.entries
+  if (!Array.isArray(entries)) return false
+  let inspected = 0
+  for (let index = entries.length - 1; index >= 0 && inspected < 200; index--, inspected++) {
+    const entry = entries[index]
+    if (entry?.type !== 'transient' || entry.event?.type !== 'assistant/live-chunk') continue
+    const chunk = entry.event?.data?.chunk
+    if (!chunk) continue
+    if (chunk.type === 'tool-call-delta') return true
+    if (chunk.type === 'block-start' && chunk.blockType === 'tool-call') return true
+    if (chunk.type === 'block-end' && chunk.block?.type === 'tool-call') return true
+  }
+  return false
 }
 
 /**
@@ -1608,6 +1694,7 @@ export function apply(ctx) {
 
       let disposed = false
       let stopFace = null
+      let stopEvents = null
       let retryTimer = null
       let currentSession
       const opened = new Set()
@@ -1617,16 +1704,22 @@ export function apply(ctx) {
           try { stopFace() } catch { /* ignore */ }
           stopFace = null
         }
+        if (stopEvents) {
+          try { stopEvents() } catch { /* ignore */ }
+          stopEvents = null
+        }
         if (retryTimer) {
           window.clearTimeout(retryTimer)
           retryTimer = null
         }
       }
 
-      const openIfReady = (sessionId, face) => {
+      const openIfReady = (sessionId, face, source) => {
         if (disposed || !sessionId || opened.has(sessionId) || !readAutoOpen()) return
         const value = face.getSnapshot?.()
-        if (value && Array.isArray(value.operations) && value.operations.length > 0) {
+        const hasOperations = Boolean(value && Array.isArray(value.operations) && value.operations.length > 0)
+        const hasLiveCall = Boolean(source?.getSnapshot && hasLiveToolCall(source.getSnapshot()))
+        if (hasOperations || hasLiveCall) {
           opened.add(sessionId)
           if (sidebarRight.mounted.getSnapshot() === sessionId) {
             sidebarRight.openTab(TAB_KIND)
@@ -1646,8 +1739,10 @@ export function apply(ctx) {
           return
         }
         const face = binding.session.projections.faceOf(PROJECTION_KEY)
-        const sync = () => openIfReady(sessionId, face)
+        const source = binding.session.eventSource ?? null
+        const sync = () => openIfReady(sessionId, face, source)
         stopFace = face.subscribe(sync)
+        stopEvents = source?.subscribe ? source.subscribe(sync) : null
         sync()
       }
 

@@ -865,25 +865,77 @@ export function durableFilesFor(op) {
     .map((diff, index) => durableFileFromDiff(diff, index, op))
 }
 
-/** Latest operation that has code-bearing diffs, or a running/last operation otherwise. */
+/**
+ * Stage for the most recent durable operation. A file tool keeps its editor,
+ * a terminal call keeps its console, and every other tool keeps its operation
+ * card. Older file edits must not jump back on screen just because the newest
+ * operation was a command.
+ */
 export function pickDurableStage(operations) {
   const list = Array.isArray(operations) ? operations : []
-  const withFiles = list.filter((op) => durableFilesFor(op).length > 0)
-  if (withFiles.length > 0) {
-    const op = withFiles[withFiles.length - 1]
+  const op = list[list.length - 1] ?? null
+  if (op) {
+    const files = durableFilesFor(op)
+    if (files.length > 0) {
+      return {
+        kind: 'file',
+        op,
+        files,
+        stageKey: `durable:${op.id}`,
+      }
+    }
+    if (op.category === 'terminal') {
+      return { kind: 'console', op, files: [], stageKey: `durable:${op.id}` }
+    }
     return {
-      kind: 'file',
+      kind: 'operation',
       op,
-      files: durableFilesFor(op),
+      files: [],
       stageKey: `durable:${op.id}`,
     }
   }
-  const running = list.filter((op) => op.status === 'running')
-  const op = running[running.length - 1] ?? list[list.length - 1] ?? null
-  if (op) {
-    return { kind: op.category === 'terminal' ? 'console' : 'operation', op, files: [], stageKey: `durable:${op.id}` }
-  }
   return { kind: 'none', op: null, files: [], stageKey: 'durable:none' }
+}
+
+/**
+ * Decide which stage stays visible while the model is thinking or writing a
+ * prose reply between tool calls.
+ *
+ * Live file/tool drafts are immediate and always win. Live prose, however, is
+ * not a new "page": if there is a durable stage from the last operation, that
+ * editor or console must stay exactly where it is until the next tool starts.
+ * Only when no operation exists yet do we show the thinking/prose placeholder.
+ *
+ * @param {object|null} liveStage    result of deriveLiveStage
+ * @param {object|null} durableStage result of pickDurableStage
+ */
+export function selectTrackStage(liveStage, durableStage) {
+  const live = isObject(liveStage) ? liveStage : { kind: 'none' }
+  const durable = isObject(durableStage) ? durableStage : { kind: 'none' }
+  const hasLiveWork = live.kind === 'file' || live.kind === 'tool' || live.kind === 'console' || live.kind === 'operation'
+  if (hasLiveWork) {
+    return {
+      stage: live,
+      live: true,
+      waitingForModel: false,
+      activity: 'LIVE',
+    }
+  }
+  if (durable.kind !== 'none') {
+    const waiting = live.kind !== 'none'
+    return {
+      stage: durable,
+      live: waiting,
+      waitingForModel: waiting,
+      activity: waiting ? (live.kind === 'prose' && !live.thinking ? 'STREAM' : 'THINKING') : 'IDLE',
+    }
+  }
+  return {
+    stage: live,
+    live: live.kind !== 'none',
+    waitingForModel: false,
+    activity: live.kind === 'thinking' ? 'THINKING' : live.kind === 'prose' ? 'STREAM' : 'IDLE',
+  }
 }
 
 function splitPreviewLines(text) {

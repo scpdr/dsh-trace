@@ -18,11 +18,13 @@ import {
   writePref,
 } from './prefs.js'
 import { ModeSwitch, TrackView } from './track-view.jsx'
+import { AgentOverview, AgentSwitcher, useAgentUniverse } from './agents.jsx'
+import { normalizeAgentSelection } from './agents-model.js'
+import { PROJECTION_KEY, useProjection } from './use-projection.js'
 
 export const name = 'dsh-trace'
 export const inject = ['slots', 'sessions']
 
-const PROJECTION_KEY = 'agentOperations'
 const TAB_ID = 'dsh-trace:trace-operations'
 const TAB_KIND = 'trace-operations'
 const EMPTY = []
@@ -275,53 +277,6 @@ function buildSessionSummary(state, sessionId, now) {
     lines.push('')
   }
   return `${lines.join('\n').trim()}\n`
-}
-
-function useProjection(sessions, sessionId) {
-  const [snapshot, setSnapshot] = useState(null)
-
-  useEffect(() => {
-    let cancelled = false
-    let unsubscribe = null
-    let attachedFace = null
-
-    const tick = () => {
-      if (cancelled) return
-      const binding = sessions?.binding?.(sessionId)
-      const face = binding?.session?.projections?.faceOf?.(PROJECTION_KEY)
-      if (!face) {
-        if (attachedFace) {
-          try { unsubscribe?.() } catch { /* ignore */ }
-          unsubscribe = null
-          attachedFace = null
-          setSnapshot(null)
-        }
-        return
-      }
-      if (face === attachedFace) return
-      try { unsubscribe?.() } catch { /* ignore */ }
-      attachedFace = face
-      const read = () => {
-        if (cancelled) return
-        setSnapshot(face.getSnapshot() ?? null)
-      }
-      read()
-      unsubscribe = face.subscribe(read)
-    }
-
-    tick()
-    // Binding may arrive a moment after mount (session hydration/reconnect).
-    // The face itself pushes every projection update; this light poll only
-    // notices a replaced binding.
-    const timer = window.setInterval(tick, 600)
-    return () => {
-      cancelled = true
-      window.clearInterval(timer)
-      try { unsubscribe?.() } catch { /* ignore */ }
-    }
-  }, [sessions, sessionId])
-
-  return snapshot
 }
 
 function CopyButton({ copyKey, text, label = '复制', copiedKey, onCopy, className = '', title }) {
@@ -920,7 +875,7 @@ function LoadingView() {
   )
 }
 
-function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFollow }) {
+function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFollow, agentBar = null }) {
   const operations = Array.isArray(snapshot?.operations) ? snapshot.operations : EMPTY
   const turns = Array.isArray(snapshot?.turns) ? snapshot.turns : EMPTY
 
@@ -1266,6 +1221,7 @@ function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFo
           <Icon name="settings" size={15} />
         </button>
       </header>
+      {agentBar}
 
       {!snapshot ? (
         <LoadingView />
@@ -1476,7 +1432,7 @@ function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFo
                 <Icon name="chevron" size={13} />折叠全部操作
               </button>
             </div>
-            <div className="settings-foot">Trace 0.3.0 · 只读会话投影</div>
+            <div className="settings-foot">Trace 0.4.0 · 只读会话投影</div>
           </div>
         </>
       )}
@@ -1497,7 +1453,7 @@ function normalizeMode(value) {
  */
 function TraceView({ sessions, sessionId }) {
   const snapshot = useProjection(sessions, sessionId)
-  const operations = Array.isArray(snapshot?.operations) ? snapshot.operations : EMPTY
+  const [selection, setSelection] = useState('auto')
   const [mode, setMode] = useState(() => normalizeMode(readPref(PREF_MODE, 'track')))
   const [autoFollow, setAutoFollow] = useState(() => readPref(PREF_AUTO_FOLLOW, true))
 
@@ -1518,6 +1474,19 @@ function TraceView({ sessions, sessionId }) {
     }
   }, [])
 
+  // A child Agent is only retained while it is the focused view. Its own
+  // projection is then refreshed by useAgentUniverse until the team goes idle.
+  const requestedChildId = selection !== 'auto' && selection !== 'overview' && selection !== sessionId
+    ? selection
+    : null
+  const selectedSnapshot = useProjection(sessions, requestedChildId, { retain: requestedChildId !== null })
+  const { list, agents } = useAgentUniverse(sessions, sessionId, snapshot, requestedChildId, selectedSnapshot)
+  const resolvedSelection = selection === 'auto'
+    ? (agents.length > 1 ? 'overview' : sessionId)
+    : selection
+  const effective = normalizeAgentSelection(resolvedSelection, sessionId, agents)
+  const focusedId = effective !== 'overview' && effective !== sessionId ? effective : null
+
   const onModeChange = useCallback((nextMode) => {
     const next = normalizeMode(nextMode)
     setMode(next)
@@ -1530,38 +1499,66 @@ function TraceView({ sessions, sessionId }) {
     writePref(PREF_AUTO_FOLLOW, next)
   }, [autoFollow])
 
+  const onSelectAgent = useCallback((nextSelection) => {
+    setSelection(nextSelection)
+  }, [])
+
+  const agentBar = agents.length > 1
+    ? <AgentSwitcher agents={agents} active={effective} onSelect={onSelectAgent} />
+    : null
+
+  if (effective === 'overview') {
+    return (
+      <AgentOverview
+        agents={agents}
+        mode={mode}
+        onModeChange={onModeChange}
+        autoFollow={autoFollow}
+        onToggleAutoFollow={onToggleAutoFollow}
+        active={effective}
+        onSelectAgent={onSelectAgent}
+      />
+    )
+  }
+
+  const focusedSnapshot = effective === sessionId
+    ? snapshot
+    : (focusedId && focusedId === requestedChildId ? selectedSnapshot : null)
+
   if (mode === 'track') {
     return (
       <TrackView
         sessions={sessions}
-        sessionId={sessionId}
-        snapshot={snapshot}
+        sessionId={effective}
+        snapshot={focusedSnapshot}
         loadingNode={<LoadingView />}
         emptyState={<EmptyState noMatch={false} onReset={() => {}} listening />}
         mode={mode}
         onModeChange={onModeChange}
         autoFollow={autoFollow}
         onToggleAutoFollow={onToggleAutoFollow}
+        agentBar={agentBar}
       />
     )
   }
 
   return (
     <TimelineView
-      snapshot={snapshot}
+      snapshot={focusedSnapshot}
       mode={mode}
       onModeChange={onModeChange}
       autoFollow={autoFollow}
       onToggleAutoFollow={onToggleAutoFollow}
+      agentBar={agentBar}
     />
   )
 }
 
 function TraceTitle({ sessions, sessionId }) {
   const snapshot = useProjection(sessions, sessionId)
-  const running = Array.isArray(snapshot?.operations)
-    ? snapshot.operations.filter((op) => op.status === 'running').length
-    : 0
+  const { agents } = useAgentUniverse(sessions, sessionId, snapshot, null, null, { refresh: false })
+  const running = agents.reduce((sum, agent) => sum + (agent.stats.running || 0), 0)
+  const hasTeam = agents.length > 1
   return (
     <span className="dsh-trace-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
       <span style={{
@@ -1570,7 +1567,7 @@ function TraceTitle({ sessions, sessionId }) {
         boxShadow: running > 0 ? '0 0 0 2px rgba(232,163,61,.18)' : 'none',
       }} />
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        Trace{running > 0 ? ` · ${running}` : ''}
+        Trace{running > 0 ? ` · ${running}` : hasTeam ? ` · ${agents.length}` : ''}
       </span>
     </span>
   )

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  compactDiffRows,
   countChangeBlocks,
   countFileRows,
   createTrackStore,
@@ -9,12 +8,10 @@ import {
   previewRowsForFile,
   revealRowsByBudget,
   rowTextLength,
+  selectTrackStage,
 } from './track-model.js'
 
 const EMPTY = []
-const MAX_VISIBLE_ROWS = 420
-const LIVE_WINDOW = 140
-
 const ICON_PATHS = {
   ops: <path d="M3 12h4l2.2-6 4.2 12 2.4-6H21" />,
   code: (
@@ -80,6 +77,17 @@ const ICON_PATHS = {
     <path d="m12 3 1.6 4.7L18 9.3l-4.4 1.6L12 15.6l-1.6-4.7L6 9.3l4.4-1.6L12 3ZM19 15l.7 2.1 2.1.7-2.1.7L19 20.6l-.7-2.1-2.1-.7 2.1-.7L19 15Z" />
   ),
   arrowDown: <path d="M12 4v15M6 13l6 6 6-6" />,
+  wrap: (
+    <>
+      <path d="M4 6h10a4 4 0 0 1 0 8H8" />
+      <path d="m11 11-3 3 3 3M4 19h6" />
+    </>
+  ),
+  diff: (
+    <>
+      <path d="M6 4v10M1 9h10M15 18h8M19 14v8" />
+    </>
+  ),
   quill: (
     <>
       <path d="M20.5 3.5c-6.6.6-11.4 4.4-13 10.6L6 18l3.8-1.7c6.2-1.8 9.9-6.4 10.7-12.8Z" />
@@ -88,7 +96,7 @@ const ICON_PATHS = {
   ),
 }
 
-function TrackIcon({ name, size = 14, strokeWidth = 1.7, className }) {
+export function TrackIcon({ name, size = 14, strokeWidth = 1.7, className }) {
   return (
     <svg
       className={className}
@@ -387,10 +395,17 @@ function useTypewriterCount(targetLength, active, resetKey) {
       // Cap dt so returning from a background tab doesn't dump a huge jump.
       const dt = Math.min(48, Math.max(6, now - last))
       last = now
-      // A short tail is revealed at a human, readable pace; a large backlog
-      // accelerates so a big write never lags far behind the model.
-      const rate = remaining > 1200 ? 520 + remaining * 0.45 : 120 + remaining * 0.7
-      const step = Math.max(1, Math.min(36, Math.round((rate * dt) / 1000)))
+      // A short tail is revealed at a human, readable pace. A large file is
+      // allowed to catch up quickly instead of letting the typewriter lag
+      // minutes behind a single tool result (a 10k-line write must still feel
+      // like the editor is following the model, not like it is stalled).
+      const rate = remaining > 6000
+        ? 30000 + (remaining - 6000) * 4
+        : remaining > 1200
+          ? 3000 + (remaining - 1200) * 2
+          : 120 + remaining * 0.7
+      const maxStep = remaining > 6000 ? 520 : remaining > 1200 ? 120 : 36
+      const step = Math.max(1, Math.min(maxStep, Math.round((rate * dt) / 1000)))
       cursor = Math.min(target, cursor + step)
       countRef.current = cursor
       setReveal((previous) => (previous.key === keyRef.current ? { ...previous, count: cursor } : previous))
@@ -487,6 +502,26 @@ function opIconName(op) {
   }
 }
 
+function toolVisual(toolName) {
+  const tool = String(toolName || '').toLowerCase()
+  if (/shell|bash|pwsh|powershell|exec|terminal|command|cmd|run/.test(tool)) {
+    return { icon: 'terminal', tone: 'terminal', label: '终端命令', verb: '正在生成命令' }
+  }
+  if (/write|edit|patch|file|read|apply|replace/.test(tool)) {
+    return { icon: 'file', tone: 'file', label: '文件操作', verb: '正在生成文件参数' }
+  }
+  if (/grep|search|glob|find|query|locate/.test(tool)) {
+    return { icon: 'search', tone: 'search', label: '检索', verb: '正在生成检索参数' }
+  }
+  if (/web|fetch|scrape|browser|http|url/.test(tool)) {
+    return { icon: 'web', tone: 'web', label: '网络请求', verb: '正在生成请求参数' }
+  }
+  if (/agent|task|team|subagent|delegate|send_message/.test(tool)) {
+    return { icon: 'agent', tone: 'agent', label: '智能体协作', verb: '正在生成协作参数' }
+  }
+  return { icon: 'other', tone: 'other', label: '工具调用', verb: '正在生成工具参数' }
+}
+
 function fileGlyphClass(lang) {
   return `trk-fglyph trk-fglyph--${lang.cls}`
 }
@@ -517,16 +552,13 @@ function displayRowsFor(file, isStreaming) {
   if (isStreaming && rows.length > 0 && last?.type === 'del') {
     rows.push({ type: 'add', oldNo: null, newNo: rows.filter((row) => row.type !== 'del').length + 1, text: '', trailing: true })
   }
-  // Durable edits can cover a whole file. Once the stream is over, keep only
-  // three context lines around each change so the red/green part is obvious.
-  if (!isStreaming && file.previewMode === 'edit') rows = compactDiffRows(rows, 3)
   const stats = countFileRows(rows)
   return { rows, ...stats, total: rows.length }
 }
 
-function CodeRows({ rows, lang, showOldGutter, isStreaming }) {
+function CodeRows({ rows, lang, showOldGutter, isStreaming, wrap }) {
   return (
-    <div className={`trk-lines ${showOldGutter ? 'has-old-gutter' : 'has-single-gutter'}`}>
+    <div className={`trk-lines ${showOldGutter ? 'has-old-gutter' : 'has-single-gutter'} ${wrap ? 'trk-lines--wrap' : 'trk-lines--nowrap'}`}>
       {rows.map((row, index) => {
         const key = `r${index}:${row.type}:${row.oldNo ?? ''}:${row.newNo ?? ''}`
         if (row.type === 'hunk') {
@@ -571,13 +603,15 @@ function CodeRows({ rows, lang, showOldGutter, isStreaming }) {
 
 /* ── File / editor stage ───────────────────────────────────────────────── */
 
-function FileStage({ stage, isStreaming, autoFollow }) {
+function FileStage({ stage, isStreaming, autoFollow, onEnableFollow }) {
   const files = Array.isArray(stage.files) ? stage.files : EMPTY
   const latestFileKey = files.length > 0 ? files[files.length - 1]?.key ?? null : null
   // A multi-file patch starts on the last file it reached, and follows the
   // newest tab automatically while the model keeps writing. Selecting a tab
   // manually is respected until another file starts streaming.
   const [selectedKey, setSelectedKey] = useState(() => files[files.length - 1]?.key ?? null)
+  const [wrap, setWrap] = useState(true)
+  const [onlyChanges, setOnlyChanges] = useState(false)
   useEffect(() => {
     if (autoFollow && isStreaming && latestFileKey) setSelectedKey(latestFileKey)
   }, [autoFollow, isStreaming, latestFileKey])
@@ -595,23 +629,24 @@ function FileStage({ stage, isStreaming, autoFollow }) {
   const typedCount = useMemo(() => Math.min(rowTextLength(typedRows), targetChars), [typedRows, targetChars])
   const changeBlocks = useMemo(() => countChangeBlocks(allRows), [allRows])
 
-  const shown = useMemo(() => {
-    if (typedRows.length <= MAX_VISIBLE_ROWS) return { rows: typedRows, hiddenTop: 0, hiddenBottom: 0 }
-    if (isStreaming) {
-      return { rows: typedRows.slice(-MAX_VISIBLE_ROWS), hiddenTop: typedRows.length - MAX_VISIBLE_ROWS, hiddenBottom: 0 }
-    }
-    return { rows: typedRows.slice(0, MAX_VISIBLE_ROWS), hiddenTop: 0, hiddenBottom: typedRows.length - MAX_VISIBLE_ROWS }
-  }, [typedRows, isStreaming])
+  // Never slice a large write down to a window: the editor must contain the
+  // whole file so README/docs, long diffs and the scrollbar agree with each
+  // other. "仅看改动" is an explicit, reversible filter rather than silent
+  // context loss.
+  const visibleRows = useMemo(() => {
+    if (!onlyChanges) return typedRows
+    return typedRows.filter((row) => row.type === 'add' || row.type === 'del' || row.type === 'hunk')
+  }, [typedRows, onlyChanges])
   const diffMap = useMemo(() => {
     const segments = []
-    for (const row of shown.rows) {
+    for (const row of typedRows) {
       if (row.type !== 'add' && row.type !== 'del') continue
       const previous = segments[segments.length - 1]
       if (previous?.type === row.type) previous.count++
       else segments.push({ type: row.type, count: 1 })
     }
     return segments
-  }, [shown.rows])
+  }, [typedRows])
 
   const lang = useMemo(() => languageForPath(file?.path), [file?.path])
   const showOldGutter = file?.previewMode !== 'write'
@@ -620,19 +655,39 @@ function FileStage({ stage, isStreaming, autoFollow }) {
   const atBottomRef = useRef(true)
   const [atBottom, setAtBottom] = useState(true)
 
-  const lastRow = shown.rows[shown.rows.length - 1]
+  const lastRow = typedRows[typedRows.length - 1]
   const activeLine = lastRow && lastRow.type !== 'hunk' && lastRow.type !== 'skip'
     ? lastRow.newNo ?? lastRow.oldNo ?? null
     : null
-  const followSignal = `${file?.key ?? ''}:${allRows.length}:${lastRow?.text?.length ?? 0}:${lastRow?.type ?? ''}:${lastRow?.trailing ? 't' : ''}`
+  const followSignal = `${file?.key ?? ''}:${allRows.length}:${typedCount}:${lastRow?.text?.length ?? 0}:${lastRow?.type ?? ''}:${lastRow?.trailing ? 't' : ''}`
 
+  const fileKeyRef = useRef(file?.key ?? null)
   useEffect(() => {
     const el = scrollRef.current
-    atBottomRef.current = true
-    setAtBottom(true)
-    if (!el) return
-    el.scrollTop = autoFollow ? el.scrollHeight : 0
-  }, [file?.key])
+    const changed = fileKeyRef.current !== (file?.key ?? null)
+    fileKeyRef.current = file?.key ?? null
+    if (changed) {
+      if (autoFollow) {
+        atBottomRef.current = true
+        setAtBottom(true)
+        if (el) el.scrollTop = el.scrollHeight
+      } else if (el) {
+        el.scrollTop = 0
+        const near = el.scrollHeight - el.clientHeight <= 4
+        atBottomRef.current = near
+        setAtBottom(near)
+      } else {
+        atBottomRef.current = true
+        setAtBottom(true)
+      }
+      return
+    }
+    if (autoFollow) {
+      atBottomRef.current = true
+      setAtBottom(true)
+      if (el) el.scrollTop = el.scrollHeight
+    }
+  }, [file?.key, autoFollow])
 
   useEffect(() => {
     if (!autoFollow || !atBottomRef.current) return undefined
@@ -642,19 +697,22 @@ function FileStage({ stage, isStreaming, autoFollow }) {
       el.scrollTop = el.scrollHeight
     })
     return () => window.cancelAnimationFrame(raf)
-  }, [autoFollow, followSignal])
+  }, [autoFollow, followSignal, wrap, onlyChanges, selectedKey])
 
   const onScroll = () => {
     const el = scrollRef.current
     if (!el) return
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 36
-    atBottomRef.current = near
-    setAtBottom(near)
+    if (near !== atBottomRef.current) {
+      atBottomRef.current = near
+      setAtBottom(near)
+    }
   }
 
   const goToBottom = () => {
     const el = scrollRef.current
     if (!el) return
+    if (!autoFollow) onEnableFollow?.()
     atBottomRef.current = true
     setAtBottom(true)
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
@@ -726,6 +784,26 @@ function FileStage({ stage, isStreaming, autoFollow }) {
           <span className="trk-sync-dot" />
           {isStreaming ? '生成中' : statusLabel(stage.op?.status || 'success')}
         </span>
+        <button
+          type="button"
+          className={`trk-view-toggle ${wrap ? 'is-active' : ''}`}
+          aria-pressed={wrap}
+          title={wrap ? '自动换行：开（长行完整显示）' : '自动换行：关（横向滚动查看长行）'}
+          onClick={() => setWrap((value) => !value)}
+        >
+          <TrackIcon name="wrap" size={11} />
+          <span>换行</span>
+        </button>
+        <button
+          type="button"
+          className={`trk-view-toggle ${onlyChanges ? 'is-active' : ''}`}
+          aria-pressed={onlyChanges}
+          title={onlyChanges ? '正在仅显示新增与删除的代码' : '仅显示新增与删除的代码，隐藏上下文'}
+          onClick={() => setOnlyChanges((value) => !value)}
+        >
+          <TrackIcon name="diff" size={11} />
+          <span>仅看改动</span>
+        </button>
         <span className="trk-lang-badge">{lang.label}</span>
       </div>
 
@@ -743,7 +821,7 @@ function FileStage({ stage, isStreaming, autoFollow }) {
         </div>
       )}
 
-      <div className="trk-code-wrap">
+      <div className={`trk-code-wrap ${wrap ? 'is-wrapping' : 'is-nowrap'}`}>
         {isStreaming && <div className="trk-progress" aria-hidden="true"><span /></div>}
         {diffMap.length > 0 && (
           <div className="trk-diffmap" aria-hidden="true">
@@ -752,12 +830,14 @@ function FileStage({ stage, isStreaming, autoFollow }) {
             ))}
           </div>
         )}
-        <div className="trk-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={0} aria-label={`${baseName(file.path)} 代码`}>
-          {shown.hiddenTop > 0 && (
-            <div className="trk-omitted">上方省略 {shown.hiddenTop} 行 · 正在跟随最新生成内容</div>
-          )}
-          {shown.rows.length > 0 ? (
-            <CodeRows rows={shown.rows} lang={lang} showOldGutter={showOldGutter} isStreaming={isStreaming} />
+        <div className={`trk-scroll ${wrap ? 'is-wrapping' : 'is-nowrap'}`} ref={scrollRef} onScroll={onScroll} tabIndex={0} aria-label={`${baseName(file.path)} 代码`}>
+          {visibleRows.length > 0 ? (
+            <CodeRows rows={visibleRows} lang={lang} showOldGutter={showOldGutter} isStreaming={isStreaming} wrap={wrap} />
+          ) : onlyChanges && typedRows.length > 0 ? (
+            <div className="trk-wait">
+              <div className="trk-wait-lines" aria-hidden="true"><i /><i /><i /></div>
+              <span>还没有新增或删除的代码</span>
+            </div>
           ) : (
             <div className="trk-wait">
               <div className="trk-wait-lines" aria-hidden="true"><i /><i /><i /></div>
@@ -765,14 +845,11 @@ function FileStage({ stage, isStreaming, autoFollow }) {
               <span className="trk-caret trk-caret--standalone" aria-hidden="true" />
             </div>
           )}
-          {shown.hiddenBottom > 0 && (
-            <div className="trk-omitted">下方还有 {shown.hiddenBottom} 行 · 完成后切回时间线查看完整差异</div>
-          )}
         </div>
-        {!atBottom && autoFollow && (
-          <button type="button" className="trk-jump" onClick={goToBottom} title="跳回最新生成位置">
+        {!atBottom && (
+          <button type="button" className="trk-jump" onClick={goToBottom} title={autoFollow ? '跳回最新生成位置并继续跟随' : '跳回末尾并重新开启自动跟随'}>
             <TrackIcon name="arrowDown" size={12} />
-            回到生成位置
+            {autoFollow ? '回到生成位置' : '回到末尾并跟随'}
           </button>
         )}
       </div>
@@ -799,12 +876,20 @@ function FileStage({ stage, isStreaming, autoFollow }) {
 
 function DraftToolStage({ stage }) {
   const tool = stage.toolName || 'tool'
+  const visual = toolVisual(tool)
   const draft = useTypewriterText(stage.command || stage.text || '', true, stage.stageKey || tool)
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    const started = Date.now()
+    const timer = window.setInterval(() => setElapsed(Date.now() - started), 250)
+    return () => window.clearInterval(timer)
+  }, [stage.stageKey])
+
   return (
-    <section className="trk-stage trk-tool-stage" aria-label="实时工具调用">
+    <section className={`trk-stage trk-tool-stage trk-tool-stage--${visual.tone}`} aria-label="实时工具调用">
       <div className="trk-tabs">
         <div className="trk-tab is-active is-static">
-          <span className="trk-fglyph trk-fglyph--terminal"><TrackIcon name="terminal" size={12} /></span>
+          <span className={`trk-fglyph trk-fglyph--${visual.tone}`}><TrackIcon name={visual.icon} size={12} /></span>
           <span className="trk-tab-name">{tool}</span>
           <span className="trk-tab-live" aria-hidden="true" />
         </div>
@@ -814,39 +899,84 @@ function DraftToolStage({ stage }) {
         <span className="trk-meta-spacer" />
         <span className="trk-sync is-live"><span className="trk-sync-dot" />生成参数中</span>
       </div>
-      <div className="trk-tool-body">
-        <div className="trk-tool-orb" aria-hidden="true">
-          <span className="trk-orb-ring" />
-          <TrackIcon name={stage.command ? 'terminal' : 'spark'} size={22} strokeWidth={1.5} />
+      <div className={`trk-tool-body trk-tool-body--${visual.tone}`}>
+        <div className="trk-tool-ambient" aria-hidden="true">
+          <i /><i /><i /><i /><i /><i />
         </div>
-        <div className="trk-kicker">LIVE TOOL CALL</div>
-        <h2 className="trk-tool-title">{stage.title || '正在生成工具调用'}</h2>
-        <div className="trk-tool-name-pill">{tool}</div>
-        {stage.command ? (
-          <div className="trk-draft-terminal">
-            <span className="trk-prompt">❯</span>
-            <code>{draft}</code>
-            <span className="trk-caret" aria-hidden="true" />
+        <div className="trk-tool-hero">
+          <div className="trk-tool-orb" aria-hidden="true">
+            <span className="trk-orb-ring trk-orb-ring--outer" />
+            <span className="trk-orb-ring trk-orb-ring--inner" />
+            <span className="trk-orb-sweep" />
+            <span className="trk-orb-core"><TrackIcon name={visual.icon} size={26} strokeWidth={1.5} /></span>
+            <span className="trk-orb-sat trk-orb-sat--a" />
+            <span className="trk-orb-sat trk-orb-sat--b" />
+            <span className="trk-orb-sat trk-orb-sat--c" />
           </div>
-        ) : (
-          <div className="trk-draft-args">
-            {draft ? <code>{draft}</code> : <span className="trk-draft-placeholder">正在等待工具参数…</span>}
-            <span className="trk-caret" aria-hidden="true" />
+          <div className="trk-tool-hero-copy">
+            <div className="trk-kicker"><span className="trk-kicker-dot" />LIVE TOOL CALL</div>
+            <h2 className="trk-tool-title">{stage.title || visual.verb}</h2>
+            <div className="trk-tool-pills">
+              <span className="trk-tool-name-pill"><TrackIcon name={visual.icon} size={12} />{tool}</span>
+              <span className="trk-tool-kind-pill">{visual.label}</span>
+              <span className="trk-tool-clock"><span className="spinner spinner--small" />{formatDuration(elapsed)}</span>
+            </div>
           </div>
-        )}
-        <div className="trk-tool-hint"><span className="spinner" /> 参数流式生成中，调用完成后会在这里展开结果</div>
+        </div>
+
+        <div className={`trk-tool-terminal trk-tool-terminal--${visual.tone}`}>
+          <div className="trk-tool-terminal-head">
+            <span className="trk-tool-terminal-dots" aria-hidden="true"><i /><i /><i /></span>
+            <span className="trk-tool-terminal-title">{visual.label} · 参数流</span>
+            <span className="trk-tool-terminal-live"><i />LIVE</span>
+          </div>
+          <div className="trk-tool-terminal-body">
+            {stage.command ? (
+              <div className="trk-draft-terminal">
+                <span className="trk-prompt">❯</span>
+                <code>{draft}</code>
+                <span className="trk-caret" aria-hidden="true" />
+              </div>
+            ) : (
+              <div className="trk-draft-args">
+                {draft ? <code>{draft}</code> : <span className="trk-draft-placeholder">正在等待工具参数…</span>}
+                <span className="trk-caret" aria-hidden="true" />
+              </div>
+            )}
+          </div>
+          <div className="trk-tool-terminal-foot">
+            <span className="trk-tool-hint"><span className="spinner" /> 参数流式生成中，调用完成后会在这里展开结果</span>
+            <span className="trk-tool-char-count">{draft.length} 字符</span>
+          </div>
+        </div>
+
+        <div className="trk-tool-steps" aria-hidden="true">
+          <span className="is-active"><i />生成参数</span>
+          <span><i />调用工具</span>
+          <span><i />展开结果</span>
+        </div>
       </div>
     </section>
   )
 }
 
-function ConsoleStage({ stage, autoFollow }) {
+function ConsoleStage({ stage, autoFollow, onEnableFollow }) {
   const op = stage.op
   const running = op?.status === 'running'
   const output = typeof op?.output === 'string' ? op.output : ''
+  const shownCommand = useTypewriterText(op?.command || '', running, op?.id || '')
+  const shownOutput = useTypewriterText(output, running, op?.id || '')
+  const [now, setNow] = useState(() => Date.now())
   const scrollRef = useRef(null)
   const atBottomRef = useRef(true)
   const [atBottom, setAtBottom] = useState(true)
+
+  useEffect(() => {
+    if (!running) return undefined
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(timer)
+  }, [running, op?.id])
 
   useEffect(() => {
     atBottomRef.current = true
@@ -862,15 +992,23 @@ function ConsoleStage({ stage, autoFollow }) {
       el.scrollTop = el.scrollHeight
     })
     return () => window.cancelAnimationFrame(raf)
-  }, [autoFollow, output.length, running, op?.id])
+  }, [autoFollow, shownOutput.length, running, op?.id])
 
   const onScroll = () => {
     const el = scrollRef.current
     if (!el) return
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 36
-    atBottomRef.current = near
-    setAtBottom(near)
+    if (near !== atBottomRef.current) {
+      atBottomRef.current = near
+      setAtBottom(near)
+    }
   }
+
+  const elapsedMs = typeof op?.durationMs === 'number'
+    ? op.durationMs
+    : running && Number.isFinite(op?.startTime)
+      ? Math.max(0, now - op.startTime)
+      : null
 
   return (
     <section className={`trk-stage trk-console-stage trk-console-stage--${op?.status || 'success'}`} aria-label="命令运行">
@@ -894,43 +1032,56 @@ function ConsoleStage({ stage, autoFollow }) {
       </div>
       {running && <div className="trk-progress" aria-hidden="true"><span /></div>}
       <div className="trk-scroll trk-console-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={0}>
-        <div className="trk-console-card">
+        <div className={`trk-console-card ${running ? 'is-running' : 'is-settled'}`}>
+          <div className="trk-console-chrome">
+            <span className="trk-console-dots" aria-hidden="true"><i /><i /><i /></span>
+            <span className="trk-console-chrome-title">{op?.cwd || 'shell session'}</span>
+            <span className={`trk-console-state is-${running ? 'running' : op?.status === 'error' ? 'error' : 'done'}`}>
+              <i />{running ? 'RUNNING' : op?.status === 'error' ? 'FAILED' : 'DONE'}
+            </span>
+          </div>
           <div className="trk-console-prompt">
             <span className="trk-prompt">❯</span>
             {op?.cwd && <span className="trk-cwd">{op.cwd}</span>}
-            <span className="trk-cmd-text">{op?.command || '等待命令…'}</span>
+            <span className="trk-cmd-text">{shownCommand || '等待命令…'}</span>
             {running && <span className="trk-caret" aria-hidden="true" />}
           </div>
-          {output ? (
+          {shownOutput ? (
             <pre className="trk-console-output">
-              {output}
+              {shownOutput}
               {running && <span className="trk-caret trk-caret--after" aria-hidden="true" />}
             </pre>
           ) : running ? (
             <div className="trk-console-wait">
-              <span className="spinner" />
-              <span>{op?.command ? '进程运行中，等待输出…' : '正在生成命令参数…'}</span>
-              <span className="trk-dots" aria-hidden="true"><i /><i /><i /></span>
+              <div className="trk-console-skeleton" aria-hidden="true"><i /><i /><i /><i /></div>
+              <div className="trk-console-wait-line">
+                <span className="spinner" />
+                <span>{op?.command ? '进程运行中，等待输出…' : '正在生成命令参数…'}</span>
+                <span className="trk-dots" aria-hidden="true"><i /><i /><i /></span>
+              </div>
             </div>
           ) : (
             <div className="trk-console-empty">{op?.status === 'error' ? '进程以错误状态结束，没有输出。' : '命令执行完成，没有输出。'}</div>
           )}
+          {running && <div className="trk-console-scan" aria-hidden="true" />}
         </div>
       </div>
-      {!atBottom && autoFollow && (
+      {!atBottom && (
         <button type="button" className="trk-jump trk-jump--console" onClick={() => {
+          if (!autoFollow) onEnableFollow?.()
           atBottomRef.current = true
           setAtBottom(true)
           scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
         }}>
-          <TrackIcon name="arrowDown" size={12} /> 跳到最新输出
+          <TrackIcon name="arrowDown" size={12} /> {autoFollow ? '跳到最新输出' : '回到末尾并跟随'}
         </button>
       )}
       <div className="trk-editor-foot">
         <span className="trk-tool-label"><TrackIcon name="terminal" size={12} />{running ? '进程正在运行' : '命令记录'}</span>
         <span className="trk-tool-chip">{op?.name || 'terminal'}</span>
         <span className="trk-foot-spacer" />
-        {typeof op?.durationMs === 'number' && <span className="trk-stat trk-stat--lines">{formatDuration(op.durationMs)}</span>}
+        {running && <span className="trk-stat trk-stat--live"><span className="spinner spinner--tiny" />实时输出</span>}
+        {Number.isFinite(elapsedMs) && <span className="trk-stat trk-stat--lines">{formatDuration(elapsedMs)}</span>}
         {op?.outputTruncated && <span className="trk-stat trk-stat--lines">输出已截断</span>}
       </div>
     </section>
@@ -1150,6 +1301,7 @@ export function TrackView({
   onModeChange,
   autoFollow,
   onToggleAutoFollow,
+  agentBar = null,
 }) {
   const { store, version, connected } = useLiveTrack(sessions, sessionId)
   const operations = Array.isArray(snapshot?.operations) ? snapshot.operations : EMPTY
@@ -1159,8 +1311,10 @@ export function TrackView({
 
   const liveStage = useMemo(() => deriveLiveStage(store.getAttempts()), [store, version])
   const durableStage = useMemo(() => pickDurableStage(operations), [operations])
-  const stage = liveStage.kind !== 'none' ? liveStage : durableStage
+  const presentation = useMemo(() => selectTrackStage(liveStage, durableStage), [liveStage, durableStage])
+  const stage = presentation.stage
   const live = liveStage.kind !== 'none'
+  const waitingForModel = presentation.waitingForModel
 
   const isBusy = runningCount > 0 || (live && liveStage.kind !== 'prose' && liveStage.kind !== 'thinking')
   useEffect(() => {
@@ -1176,6 +1330,14 @@ export function TrackView({
   const elapsed = Number.isFinite(stageStarted)
     ? (stage.op?.durationMs ?? Math.max(0, now - stageStarted))
     : null
+  const stageCategory = stage.kind === 'file'
+    ? 'file'
+    : stage.kind === 'tool'
+      ? toolVisual(stage.toolName).tone
+      : stage.kind === 'console'
+        ? 'terminal'
+        : stage.op?.category || (stage.kind === 'prose' || stage.kind === 'thinking' ? 'agent' : 'other')
+  const badge = isBusy ? 'LIVE' : presentation.activity
 
   const topbar = (
     <header className="topbar">
@@ -1187,9 +1349,9 @@ export function TrackView({
         </span>
       </div>
       <ModeSwitch mode={mode} onModeChange={onModeChange} />
-      <span className={`live-badge ${isBusy ? 'is-live' : ''}`}>
+      <span className={`live-badge ${isBusy || live ? 'is-live' : ''}`}>
         <span className="live-dot" />
-        {isBusy ? 'LIVE' : live ? 'STREAM' : 'IDLE'}
+        {badge}
       </span>
       <span className="topbar-spacer" />
       <button
@@ -1206,8 +1368,9 @@ export function TrackView({
   )
 
   return (
-    <div className="root trk-root" data-ops-root="">
+    <div className="root trk-root" data-ops-root="" data-cat={stageCategory}>
       {topbar}
+      {agentBar}
       {!snapshot ? (
         <div className="trk-empty-wrap">{loadingNode}</div>
       ) : (
@@ -1219,11 +1382,17 @@ export function TrackView({
                 stage={stage}
                 isStreaming={Boolean(stage.attemptId) || stage.op?.status === 'running'}
                 autoFollow={autoFollow}
+                onEnableFollow={() => { if (!autoFollow) onToggleAutoFollow?.() }}
               />
             ) : stage.kind === 'tool' ? (
               <DraftToolStage key={stage.stageKey} stage={stage} />
             ) : stage.kind === 'console' ? (
-              <ConsoleStage key={stage.stageKey} stage={stage} autoFollow={autoFollow} />
+              <ConsoleStage
+                key={stage.stageKey}
+                stage={stage}
+                autoFollow={autoFollow}
+                onEnableFollow={() => { if (!autoFollow) onToggleAutoFollow?.() }}
+              />
             ) : stage.kind === 'operation' ? (
               <OperationStage key={stage.stageKey} stage={stage} />
             ) : stage.kind === 'prose' ? (
@@ -1247,13 +1416,13 @@ export function TrackView({
 
           <footer className="statusbar trk-statusbar">
             <span className={`status-dot ${isBusy || live ? 'is-live' : ''}`} />
-            <span>{isBusy || live ? '实时同步中' : connected ? '会话已连接' : '正在连接会话'}</span>
+            <span>{isBusy ? '实时同步中' : waitingForModel ? '等待模型下一步' : live ? '模型输出中' : connected ? '会话已连接' : '正在连接会话'}</span>
             <span className="status-sep">·</span>
             <span>{operations.length} 项操作</span>
             {stage.kind === 'file' && <><span className="status-sep">·</span><span className="trk-status-lang">{stage.files.length} 个文件</span></>}
             {Number.isFinite(elapsed) && <><span className="status-sep">·</span><span>{formatDuration(elapsed)}</span></>}
             <span className="statusbar-spacer" />
-            <span className="statusbar-mono">{stage.kind === 'file' ? 'LIVE EDITOR' : 'TRACE'}</span>
+            <span className="statusbar-mono">{stage.kind === 'file' ? (isBusy || live ? 'LIVE EDITOR' : 'EDITOR') : waitingForModel ? 'HOLDING VIEW' : 'TRACE'}</span>
           </footer>
         </>
       )}

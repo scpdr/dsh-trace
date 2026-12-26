@@ -16,6 +16,7 @@ import {
   previewRowsForFile,
   revealRowsByBudget,
   rowTextLength,
+  selectTrackStage,
   summarizeToolCall,
 } from '../src/client/track-model.js'
 
@@ -287,6 +288,61 @@ test('durable files come from result diffs or parsed drafts, with hunks supporte
   assert.equal(commandStage.kind, 'console')
   assert.equal(commandStage.op.id, 'call:t')
   assert.equal(pickDurableStage([]).kind, 'none')
+})
+
+test('selectTrackStage keeps the durable page while the model is thinking', () => {
+  const fileOp = {
+    id: 'call:file', category: 'file', status: 'success',
+    diffs: [{ path: 'src/README.md', status: 'modified', hunks: [{
+      header: '@@ -1 +1 @@', oldStart: 1, newStart: 1,
+      lines: [{ type: 'del', text: '# old' }, { type: 'add', text: '# new' }],
+    }] }],
+  }
+  const consoleOp = { id: 'call:cmd', category: 'terminal', status: 'running', command: 'npm test', diffs: [] }
+  const durableFile = pickDurableStage([consoleOp, fileOp])
+  assert.equal(durableFile.kind, 'file')
+
+  // Thinking/prose between two tool calls must not replace the last page.
+  const thinking = selectTrackStage({ kind: 'thinking', text: 'Let me check…' }, durableFile)
+  assert.equal(thinking.stage.kind, 'file')
+  assert.equal(thinking.stage.op.id, 'call:file')
+  assert.equal(thinking.waitingForModel, true)
+  assert.equal(thinking.activity, 'THINKING')
+
+  const prose = selectTrackStage({ kind: 'prose', thinking: false, text: 'Done.' }, durableFile)
+  assert.equal(prose.stage.kind, 'file')
+  assert.equal(prose.waitingForModel, true)
+  assert.equal(prose.activity, 'STREAM')
+
+  // A new live tool is immediate and always wins over the durable stage.
+  const liveTool = selectTrackStage({ kind: 'tool', name: 'read_file', title: '读取文件' }, durableFile)
+  assert.equal(liveTool.stage.kind, 'tool')
+  assert.equal(liveTool.live, true)
+  assert.equal(liveTool.waitingForModel, false)
+  assert.equal(liveTool.activity, 'LIVE')
+
+  const liveFile = selectTrackStage({ kind: 'file', path: 'README.md', text: '…' }, durableFile)
+  assert.equal(liveFile.stage.kind, 'file')
+  assert.equal(liveFile.stage.path, 'README.md')
+  assert.equal(liveFile.live, true)
+
+  // With no prior operation, the thinking placeholder is still shown.
+  const emptyDurable = pickDurableStage([])
+  const onlyThinking = selectTrackStage({ kind: 'thinking', text: '…' }, emptyDurable)
+  assert.equal(onlyThinking.stage.kind, 'thinking')
+  assert.equal(onlyThinking.waitingForModel, false)
+  assert.equal(onlyThinking.activity, 'THINKING')
+
+  const onlyProse = selectTrackStage({ kind: 'prose', thinking: false, text: 'Hello' }, emptyDurable)
+  assert.equal(onlyProse.stage.kind, 'prose')
+  assert.equal(onlyProse.activity, 'STREAM')
+
+  const durableConsole = pickDurableStage([consoleOp])
+  const idle = selectTrackStage({ kind: 'none' }, durableConsole)
+  assert.equal(idle.stage.kind, 'console')
+  assert.equal(idle.stage.op.id, 'call:cmd')
+  assert.equal(idle.waitingForModel, false)
+  assert.equal(idle.activity, 'IDLE')
 })
 
 test('line diff handles full replacement fallback and context', () => {

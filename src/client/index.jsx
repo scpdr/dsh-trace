@@ -19,12 +19,12 @@ import {
 } from './prefs.js'
 import { ModeSwitch, TrackView } from './track-view.jsx'
 
-export const name = 'dsh-agent-ops'
+export const name = 'dsh-trace'
 export const inject = ['slots', 'sessions']
 
 const PROJECTION_KEY = 'agentOperations'
-const TAB_ID = 'dsh-agent-ops:agent-operations'
-const TAB_KIND = 'agent-operations'
+const TAB_ID = 'dsh-trace:trace-operations'
+const TAB_KIND = 'trace-operations'
 const EMPTY = []
 const MAX_RENDERED_DIFF_ROWS = 120
 const MAX_EXPANDED_DIFF_ROWS = 600
@@ -248,7 +248,7 @@ function buildSessionSummary(state, sessionId, now) {
   const errors = operations.filter((op) => op.status === 'error').length
   const done = operations.length - running - errors
   const lines = [
-    '# Agent Ops 操作摘要',
+    '# Trace 操作摘要',
     '',
     `- 会话：\`${sessionId}\``,
     `- 生成时间：${new Date(now).toLocaleString('zh-CN', { hour12: false })}`,
@@ -767,7 +767,7 @@ function OpCard({ op, open, onToggle, onCopy, copiedKey, now }) {
 
 function EmptyArt() {
   return (
-    <svg className="empty-art" viewBox="0 0 260 150" role="img" aria-label="Agent Ops 等待操作">
+    <svg className="empty-art" viewBox="0 0 260 150" role="img" aria-label="Trace 等待操作">
       <defs>
         <linearGradient id="opsArtAccent" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="var(--ops-accent)" />
@@ -907,10 +907,10 @@ function LoadingView() {
     <div className="loading">
       <div className="loading-spinner"><span className="spinner spinner--large" /></div>
       <div className="loading-title">正在读取操作记录…</div>
-      <div className="loading-sub">连接会话投影 <code>agentOperations</code></div>
+      <div className="loading-sub">连接 Trace 会话投影</div>
       {slow && (
         <div className="loading-hint">
-          还没有收到宿主插件的数据。请确认 <code>dsh-agent-ops</code> 已安装并启用，然后重新打开此标签页。
+          还没有收到宿主插件的数据。请确认 <code>dsh-trace</code> 已安装并启用，然后重新打开此标签页。
         </div>
       )}
       <div className="loading-skeleton" aria-hidden="true">
@@ -1235,7 +1235,7 @@ function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFo
         <div className="brand">
           <span className="brand-mark"><Icon name="ops" size={16} strokeWidth={2.1} /></span>
           <span className="brand-copy">
-            <span className="brand-name">Agent Ops</span>
+            <span className="brand-name">Trace</span>
             <span className="brand-sub">{mode === 'track' ? '实时操作' : '操作时间线'}</span>
           </span>
         </div>
@@ -1439,7 +1439,7 @@ function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFo
             <span className="status-sep">·</span>
             <span>{operations.length} 项操作</span>
             <span className="statusbar-spacer" />
-            <span className="statusbar-mono">agentOperations</span>
+            <span className="statusbar-mono">TRACE</span>
           </footer>
         </>
       )}
@@ -1452,12 +1452,12 @@ function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFo
             aria-label="关闭设置"
             onClick={() => setSettingsOpen(false)}
           />
-          <div className="settings" role="dialog" aria-label="Agent Ops 显示设置">
+          <div className="settings" role="dialog" aria-label="Trace 显示设置">
             <div className="settings-title">显示设置</div>
             <div className="setting-row">
               <div className="setting-copy">
                 <span className="setting-label">自动打开面板</span>
-                <span className="setting-desc">检测到操作时在右侧打开 Agent Ops</span>
+                <span className="setting-desc">检测到操作时在右侧打开 Trace</span>
               </div>
               <Switch checked={autoOpen} onChange={() => setAutoOpenPref(!autoOpen)} label="自动打开面板" />
             </div>
@@ -1476,7 +1476,7 @@ function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFo
                 <Icon name="chevron" size={13} />折叠全部操作
               </button>
             </div>
-            <div className="settings-foot">Agent Ops 0.2.0 · 只读会话投影</div>
+            <div className="settings-foot">Trace 0.3.0 · 只读会话投影</div>
           </div>
         </>
       )}
@@ -1495,7 +1495,7 @@ function normalizeMode(value) {
  * The default "track" view streams generated code like an IDE editor; the
  * "timeline" view keeps the complete durable operation log one click away.
  */
-function AgentOpsView({ sessions, sessionId }) {
+function TraceView({ sessions, sessionId }) {
   const snapshot = useProjection(sessions, sessionId)
   const operations = Array.isArray(snapshot?.operations) ? snapshot.operations : EMPTY
   const [mode, setMode] = useState(() => normalizeMode(readPref(PREF_MODE, 'track')))
@@ -1557,26 +1557,26 @@ function AgentOpsView({ sessions, sessionId }) {
   )
 }
 
-function AgentOpsTitle({ sessions, sessionId }) {
+function TraceTitle({ sessions, sessionId }) {
   const snapshot = useProjection(sessions, sessionId)
   const running = Array.isArray(snapshot?.operations)
     ? snapshot.operations.filter((op) => op.status === 'running').length
     : 0
   return (
-    <span className="dsh-agent-ops-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
+    <span className="dsh-trace-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
       <span style={{
         width: '6px', height: '6px', borderRadius: '50%', flex: 'none',
         background: running > 0 ? '#e8a33d' : 'var(--dsw-alias-label-tertiary, #8c919b)',
         boxShadow: running > 0 ? '0 0 0 2px rgba(232,163,61,.18)' : 'none',
       }} />
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        Agent Ops{running > 0 ? ` · ${running}` : ''}
+        Trace{running > 0 ? ` · ${running}` : ''}
       </span>
     </span>
   )
 }
 
-function AgentOpsPanel(props) {
+function TracePanel(props) {
   const hostRef = useRef(null)
   const [mount, setMount] = useState(null)
 
@@ -1584,17 +1584,17 @@ function AgentOpsPanel(props) {
     const host = hostRef.current
     if (!host) return undefined
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' })
-    let styleEl = shadow.querySelector('style[data-agent-ops-style]')
+    let styleEl = shadow.querySelector('style[data-trace-style]')
     if (!styleEl) {
       styleEl = document.createElement('style')
-      styleEl.setAttribute('data-agent-ops-style', '')
+      styleEl.setAttribute('data-trace-style', '')
       styleEl.textContent = STYLES + TRACK_STYLES
       shadow.appendChild(styleEl)
     }
-    let mountEl = shadow.querySelector('[data-agent-ops-mount]')
+    let mountEl = shadow.querySelector('[data-trace-mount]')
     if (!mountEl) {
       mountEl = document.createElement('div')
-      mountEl.setAttribute('data-agent-ops-mount', '')
+      mountEl.setAttribute('data-trace-mount', '')
       mountEl.style.height = '100%'
       mountEl.style.width = '100%'
       mountEl.style.display = 'flex'
@@ -1609,7 +1609,7 @@ function AgentOpsPanel(props) {
   return (
     <div
       ref={hostRef}
-      className="dsh-agent-ops-host"
+      className="dsh-trace-host"
       style={{
         display: 'block',
         width: '100%',
@@ -1620,7 +1620,7 @@ function AgentOpsPanel(props) {
         overflow: 'hidden',
       }}
     >
-      {mount ? createPortal(<AgentOpsView {...props} />, mount) : null}
+      {mount ? createPortal(<TraceView {...props} />, mount) : null}
     </div>
   )
 }
@@ -1671,11 +1671,11 @@ export function apply(ctx) {
         id: TAB_ID,
         kind: TAB_KIND,
         priority: 'extension',
-        title: () => 'Agent Ops',
+        title: () => 'Trace',
         guide: [{
-          id: 'agent-operations',
+          id: 'trace-operations',
           order: 60,
-          title: () => 'Agent Ops',
+          title: () => 'Trace',
           description: () => '实时查看命令、文件与代码操作',
         }],
       }))
@@ -1684,13 +1684,13 @@ export function apply(ctx) {
         name: 'sidebar.right.pane.tab',
         key: TAB_ID,
         inject: (sessionId) => ({ sessionId, sessions }),
-      }, AgentOpsPanel)))
+      }, TracePanel)))
 
       add(slots.inject('sidebar.right.pane.tab.title', () => slots.register({
         name: 'sidebar.right.pane.tab.title',
         key: TAB_ID,
         inject: (sessionId) => ({ sessionId, sessions }),
-      }, AgentOpsTitle)))
+      }, TraceTitle)))
 
       let disposed = false
       let stopFace = null
@@ -1767,6 +1767,6 @@ export function apply(ctx) {
           try { disposer() } catch { /* registration cleanup is best-effort */ }
         }
       }
-    }, 'dsh-agent-ops: sidebar page and auto-open')
+    }, 'dsh-trace: sidebar page and auto-open')
   })
 }

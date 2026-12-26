@@ -17,10 +17,10 @@ const outfile = resolve(root, 'lib/client.js')
 const code = await readFile(raw, 'utf8')
 const wrapped = [
   '/**',
-  ' * dsh-agent-ops — client bundle. Built by scripts/build.mjs; do not edit by hand.',
+  ' * dsh-trace — client bundle. Built by scripts/build.mjs; do not edit by hand.',
   ' */',
   'window.__ModuleLoader__.load({',
-  '  id: "dsh-agent-ops",',
+  '  id: "dsh-trace",',
   '  factory: (require) => {',
   '    var module = { exports: {} };',
   '    var exports = module.exports;',
@@ -34,4 +34,4 @@ const wrapped = [
 await mkdir(dirname(outfile), { recursive: true })
 await writeFile(outfile, wrapped, 'utf8')
 await rm(raw, { force: true })
-console.log(`[dsh-agent-ops] wrapped ${outfile} (${Buffer.byteLength(wrapped)} bytes)`)
+console.log(`[dsh-trace] wrapped ${outfile} (${Buffer.byteLength(wrapped)} bytes)`)

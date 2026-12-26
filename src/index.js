@@ -1,5 +1,5 @@
 /**
- * Agent Ops — host half.
+ * Trace — host half.
  *
  * Registers one additive session projection (`agentOperations`) derived from
  * the durable session event log. The browser half subscribes to its wire view
@@ -10,7 +10,7 @@
  */
 import { z } from 'zod'
 
-export const name = 'dsh-agent-ops'
+export const name = 'dsh-trace'
 export const inject = ['sessionProjections']
 
 export const PROJECTION_KEY = 'agentOperations'
@@ -106,7 +106,7 @@ function clip(text, max) {
   if (text.length <= max) return { text, truncated: false }
   const half = Math.floor(max / 2)
   return {
-    text: `${text.slice(0, half)}\n\n… [${text.length - max} characters hidden by Agent Ops] …\n\n${text.slice(-half)}`,
+    text: `${text.slice(0, half)}\n\n… [${text.length - max} characters hidden by Trace] …\n\n${text.slice(-half)}`,
     truncated: true,
   }
 }
@@ -535,7 +535,7 @@ export const agentOperationsProjection = {
 /** Cordis plugin entry point. Registration is tied to this fiber's lifetime. */
 export async function apply(ctx) {
   await ctx.sessionProjections.register(agentOperationsProjection)
-  ctx.logger.info('dsh-agent-ops: registered session projection %s', PROJECTION_KEY)
+  ctx.logger.info('dsh-trace: registered session projection %s', PROJECTION_KEY)
 }
 
 // Exposed for tests and for reuse by future host-side extensions.

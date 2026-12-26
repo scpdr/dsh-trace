@@ -1,5 +1,5 @@
 /**
- * Agent Ops — live code stream model.
+ * Trace — live code stream model.
  *
  * The durable operation projection only learns about a tool call after the
  * model has finished producing its arguments. This module fills that gap. It
@@ -987,11 +987,66 @@ export function countFileRows(rows) {
   return { added, removed, code }
 }
 
+/**
+ * Collapse long unchanged runs in a line diff while keeping a little context
+ * on both sides of every change. This is what turns a full-file edit into a
+ * reviewable hunk view inside the narrow right sidebar.
+ */
+export function compactDiffRows(rows, context = 3) {
+  if (!Array.isArray(rows) || rows.length === 0) return []
+  const keep = Math.max(0, Math.floor(Number.isFinite(context) ? context : 3))
+  const hasChange = rows.some((row) => row && (row.type === 'add' || row.type === 'del'))
+  if (!hasChange) return rows.slice()
+  const out = []
+  let i = 0
+  while (i < rows.length) {
+    const row = rows[i]
+    if (!row || row.type !== 'ctx') {
+      if (row) out.push(row)
+      i++
+      continue
+    }
+    let j = i
+    while (j < rows.length && rows[j]?.type === 'ctx') j++
+    const run = rows.slice(i, j)
+    const before = i > 0
+    const after = j < rows.length
+    const head = before ? keep : 0
+    const tail = after ? keep : 0
+    if (run.length <= head + tail + 1) {
+      out.push(...run)
+    } else {
+      if (head > 0) out.push(...run.slice(0, head))
+      out.push({ type: 'skip', count: run.length - head - tail, text: '' })
+      if (tail > 0) out.push(...run.slice(-tail))
+    }
+    i = j
+  }
+  return out
+}
+
+/** Number of contiguous add/delete groups, used for "N changes" summaries. */
+export function countChangeBlocks(rows) {
+  if (!Array.isArray(rows)) return 0
+  let blocks = 0
+  let inBlock = false
+  for (const row of rows) {
+    if (row?.type === 'add' || row?.type === 'del') {
+      if (!inBlock) blocks++
+      inBlock = true
+    } else if (row?.type !== 'hunk' && row?.type !== 'skip') {
+      inBlock = false
+    }
+  }
+  return blocks
+}
+
 /** Total characters carried by renderable rows (used by the typing reveal). */
 export function rowTextLength(rows) {
   if (!Array.isArray(rows)) return 0
   let total = 0
   for (const row of rows) {
+    if (row?.type === 'skip') continue
     if (typeof row?.text === 'string') total += row.text.length
   }
   return total
@@ -1009,6 +1064,10 @@ export function revealRowsByBudget(rows, budget) {
   const out = []
   for (const row of rows) {
     if (!row || typeof row !== 'object') continue
+    if (row.type === 'skip') {
+      out.push(row)
+      continue
+    }
     const text = typeof row.text === 'string' ? row.text : ''
     if (text.length === 0) {
       out.push(row)

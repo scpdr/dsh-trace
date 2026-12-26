@@ -1,5 +1,5 @@
 /**
- * Agent Ops styles. They live inside the panel's shadow root, so nothing here
+ * Trace styles. They live inside the panel's shadow root, so nothing here
  * leaks into the DSH shell. Colours follow the host's --dsw-alias-* tokens and
  * fall back to a JetBrains-style dark palette when a token is absent.
  */

@@ -16,7 +16,7 @@ async function buildHost() {
   const to = resolve(root, 'lib/index.js')
   await mkdir(dirname(to), { recursive: true })
   await copyFile(from, to)
-  console.log(`[dsh-agent-ops] copied ${to}`)
+  console.log(`[dsh-trace] copied ${to}`)
 }
 
 /**
@@ -26,10 +26,10 @@ async function buildHost() {
 function envelope(code) {
   return [
     '/**',
-    ' * dsh-agent-ops — client bundle. Built by scripts/build.mjs; do not edit by hand.',
+    ' * dsh-trace — client bundle. Built by scripts/build.mjs; do not edit by hand.',
     ' */',
     'window.__ModuleLoader__.load({',
-    '  id: "dsh-agent-ops",',
+    '  id: "dsh-trace",',
     '  factory: (require) => {',
     '    var module = { exports: {} };',
     '    var exports = module.exports;',
@@ -61,7 +61,7 @@ const options = {
         if (result.errors.length > 0 || result.outputFiles.length === 0) return
         await mkdir(dirname(outfile), { recursive: true })
         await writeFile(outfile, envelope(result.outputFiles[0].text), 'utf8')
-        console.log(`[dsh-agent-ops] built ${outfile}`)
+        console.log(`[dsh-trace] built ${outfile}`)
       })
     },
   }],
@@ -72,7 +72,7 @@ await buildHost()
 if (watch) {
   const ctx = await context(options)
   await ctx.watch()
-  console.log('[dsh-agent-ops] watching src/client …')
+  console.log('[dsh-trace] watching src/client …')
 } else {
   await build(options)
 }

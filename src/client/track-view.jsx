@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  compactDiffRows,
+  countChangeBlocks,
   countFileRows,
   createTrackStore,
   deriveLiveStage,
@@ -78,6 +80,12 @@ const ICON_PATHS = {
     <path d="m12 3 1.6 4.7L18 9.3l-4.4 1.6L12 15.6l-1.6-4.7L6 9.3l4.4-1.6L12 3ZM19 15l.7 2.1 2.1.7-2.1.7L19 20.6l-.7-2.1-2.1-.7 2.1-.7L19 15Z" />
   ),
   arrowDown: <path d="M12 4v15M6 13l6 6 6-6" />,
+  quill: (
+    <>
+      <path d="M20.5 3.5c-6.6.6-11.4 4.4-13 10.6L6 18l3.8-1.7c6.2-1.8 9.9-6.4 10.7-12.8Z" />
+      <path d="M4 20 14.5 9.5M9 14.5h5" />
+    </>
+  ),
 }
 
 function TrackIcon({ name, size = 14, strokeWidth = 1.7, className }) {
@@ -102,7 +110,7 @@ function TrackIcon({ name, size = 14, strokeWidth = 1.7, className }) {
 /** Compact segmented switch used in both Ops top bars. */
 export function ModeSwitch({ mode, onModeChange }) {
   return (
-    <div className="trk-mode" role="tablist" aria-label="Agent Ops 视图">
+    <div className="trk-mode" role="tablist" aria-label="Trace 视图">
       <button
         type="button"
         role="tab"
@@ -379,8 +387,10 @@ function useTypewriterCount(targetLength, active, resetKey) {
       // Cap dt so returning from a background tab doesn't dump a huge jump.
       const dt = Math.min(48, Math.max(6, now - last))
       last = now
-      const rate = 90 + remaining * 1.6
-      const step = Math.max(1, Math.min(180, Math.round((rate * dt) / 1000)))
+      // A short tail is revealed at a human, readable pace; a large backlog
+      // accelerates so a big write never lags far behind the model.
+      const rate = remaining > 1200 ? 520 + remaining * 0.45 : 120 + remaining * 0.7
+      const step = Math.max(1, Math.min(36, Math.round((rate * dt) / 1000)))
       cursor = Math.min(target, cursor + step)
       countRef.current = cursor
       setReveal((previous) => (previous.key === keyRef.current ? { ...previous, count: cursor } : previous))
@@ -493,7 +503,7 @@ function markdownRowClass(text) {
 
 function displayRowsFor(file, isStreaming) {
   if (!file) return { rows: [], added: 0, removed: 0, total: 0 }
-  const rows = previewRowsForFile(file)
+  let rows = previewRowsForFile(file)
   const last = rows[rows.length - 1]
   if (isStreaming && file.previewMode !== 'patch' && typeof file.newText === 'string' && file.newText.endsWith('\n')) {
     rows.push({
@@ -507,6 +517,9 @@ function displayRowsFor(file, isStreaming) {
   if (isStreaming && rows.length > 0 && last?.type === 'del') {
     rows.push({ type: 'add', oldNo: null, newNo: rows.filter((row) => row.type !== 'del').length + 1, text: '', trailing: true })
   }
+  // Durable edits can cover a whole file. Once the stream is over, keep only
+  // three context lines around each change so the red/green part is obvious.
+  if (!isStreaming && file.previewMode === 'edit') rows = compactDiffRows(rows, 3)
   const stats = countFileRows(rows)
   return { rows, ...stats, total: rows.length }
 }
@@ -523,15 +536,28 @@ function CodeRows({ rows, lang, showOldGutter, isStreaming }) {
             </div>
           )
         }
+        if (row.type === 'skip') {
+          return (
+            <div className="trk-line trk-line--skip" key={key}>
+              <span className="trk-skip-label">
+                <span className="trk-skip-dots" aria-hidden="true">···</span>
+                {row.count} 行未改动
+              </span>
+            </div>
+          )
+        }
         const isFront = isStreaming && index === rows.length - 1 && row.type !== 'del'
+        const isLive = isStreaming && (row.type === 'add' || row.type === 'del')
+        const sign = row.type === 'add' ? '+' : row.type === 'del' ? '−' : ''
         const mdClass = lang.id === 'markdown' ? markdownRowClass(row.text) : ''
         return (
           <div
-            className={`trk-line trk-line--${row.type} ${isFront ? 'is-front' : ''} ${row.trailing ? 'is-trailing' : ''} ${mdClass}`}
+            className={`trk-line trk-line--${row.type} ${isFront ? 'is-front' : ''} ${isLive ? 'is-live' : ''} ${row.typing ? 'is-typing' : ''} ${row.trailing ? 'is-trailing' : ''} ${mdClass}`}
             key={key}
           >
             {showOldGutter && <span className="trk-ln trk-ln--old" aria-hidden="true">{row.oldNo ?? ''}</span>}
             <span className="trk-ln trk-ln--new" aria-hidden="true">{row.newNo ?? ''}</span>
+            <span className={`trk-sign ${row.type === 'add' ? 'trk-sign--add' : row.type === 'del' ? 'trk-sign--del' : ''}`} aria-hidden="true">{sign}</span>
             <span className="trk-src">
               {highlightLine(row.text, lang.id)}
               {isFront && <span className="trk-caret" aria-hidden="true" />}
@@ -557,7 +583,7 @@ function FileStage({ stage, isStreaming, autoFollow }) {
   }, [autoFollow, isStreaming, latestFileKey])
   const file = files.find((candidate) => candidate.key === selectedKey) ?? files[0] ?? null
 
-  const { rows: allRows, added, removed, total } = useMemo(
+  const { rows: allRows, added, removed, code } = useMemo(
     () => displayRowsFor(file, isStreaming && Boolean(file)),
     [file, isStreaming],
   )
@@ -565,6 +591,9 @@ function FileStage({ stage, isStreaming, autoFollow }) {
   // them over a few frames so the editor reads like someone typing and the
   // caret travels down the line instead of teleporting to each new chunk.
   const typedRows = useTypewriterRows(allRows, isStreaming && Boolean(file), file?.key ?? '')
+  const targetChars = useMemo(() => rowTextLength(allRows), [allRows])
+  const typedCount = useMemo(() => Math.min(rowTextLength(typedRows), targetChars), [typedRows, targetChars])
+  const changeBlocks = useMemo(() => countChangeBlocks(allRows), [allRows])
 
   const shown = useMemo(() => {
     if (typedRows.length <= MAX_VISIBLE_ROWS) return { rows: typedRows, hiddenTop: 0, hiddenBottom: 0 }
@@ -573,6 +602,16 @@ function FileStage({ stage, isStreaming, autoFollow }) {
     }
     return { rows: typedRows.slice(0, MAX_VISIBLE_ROWS), hiddenTop: 0, hiddenBottom: typedRows.length - MAX_VISIBLE_ROWS }
   }, [typedRows, isStreaming])
+  const diffMap = useMemo(() => {
+    const segments = []
+    for (const row of shown.rows) {
+      if (row.type !== 'add' && row.type !== 'del') continue
+      const previous = segments[segments.length - 1]
+      if (previous?.type === row.type) previous.count++
+      else segments.push({ type: row.type, count: 1 })
+    }
+    return segments
+  }, [shown.rows])
 
   const lang = useMemo(() => languageForPath(file?.path), [file?.path])
   const showOldGutter = file?.previewMode !== 'write'
@@ -582,6 +621,9 @@ function FileStage({ stage, isStreaming, autoFollow }) {
   const [atBottom, setAtBottom] = useState(true)
 
   const lastRow = shown.rows[shown.rows.length - 1]
+  const activeLine = lastRow && lastRow.type !== 'hunk' && lastRow.type !== 'skip'
+    ? lastRow.newNo ?? lastRow.oldNo ?? null
+    : null
   const followSignal = `${file?.key ?? ''}:${allRows.length}:${lastRow?.text?.length ?? 0}:${lastRow?.type ?? ''}:${lastRow?.trailing ? 't' : ''}`
 
   useEffect(() => {
@@ -616,6 +658,23 @@ function FileStage({ stage, isStreaming, autoFollow }) {
     atBottomRef.current = true
     setAtBottom(true)
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }
+
+  let writing = null
+  if (isStreaming && file) {
+    if (file.previewMode === 'write') {
+      writing = { title: '正在书写', sub: `绿色逐行写入 · ${typedCount} / ${targetChars} 字符`, tone: 'write' }
+    } else if (file.previewMode === 'edit' && (added > 0 || removed > 0)) {
+      writing = {
+        title: '正在重写',
+        sub: `−${removed} 行旧代码红色标出 · +${added} 行新代码绿色写入 · ${typedCount} / ${targetChars} 字符`,
+        tone: 'rewrite',
+      }
+    } else if (file.previewMode === 'edit') {
+      writing = { title: '正在读取原文', sub: '正在定位要替换的代码…', tone: 'read' }
+    } else {
+      writing = { title: '正在生成补丁', sub: `${typedCount} / ${targetChars} 字符`, tone: 'patch' }
+    }
   }
 
   if (!file) {
@@ -670,8 +729,29 @@ function FileStage({ stage, isStreaming, autoFollow }) {
         <span className="trk-lang-badge">{lang.label}</span>
       </div>
 
+      {writing && (
+        <div className={`trk-writing trk-writing--${writing.tone}`} aria-label={`${writing.title}${Number.isFinite(activeLine) ? `，第 ${activeLine} 行` : ''}。${writing.sub}`}>
+          <span className="trk-writing-icon" aria-hidden="true"><TrackIcon name="quill" size={14} /></span>
+          <span className="trk-writing-copy">
+            <span className="trk-writing-title">
+              {writing.title}
+              {Number.isFinite(activeLine) && <b>第 {activeLine} 行</b>}
+            </span>
+            <span className="trk-writing-sub">{writing.sub}</span>
+          </span>
+          <span className="trk-writing-meter" aria-hidden="true"><i /><i /><i /><i /></span>
+        </div>
+      )}
+
       <div className="trk-code-wrap">
         {isStreaming && <div className="trk-progress" aria-hidden="true"><span /></div>}
+        {diffMap.length > 0 && (
+          <div className="trk-diffmap" aria-hidden="true">
+            {diffMap.map((segment, index) => (
+              <i key={`${segment.type}:${index}`} className={`is-${segment.type}`} style={{ flexGrow: segment.count }} />
+            ))}
+          </div>
+        )}
         <div className="trk-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={0} aria-label={`${baseName(file.path)} 代码`}>
           {shown.hiddenTop > 0 && (
             <div className="trk-omitted">上方省略 {shown.hiddenTop} 行 · 正在跟随最新生成内容</div>
@@ -700,13 +780,16 @@ function FileStage({ stage, isStreaming, autoFollow }) {
       <div className="trk-editor-foot">
         <span className="trk-tool-label">
           <TrackIcon name="spark" size={12} />
-          {stage.title || '正在写入文件'}
+          {isStreaming
+            ? (stage.title || '正在写入文件')
+            : file.status === 'added' ? '文件已写入' : file.status === 'deleted' ? '文件已删除' : '文件已更新'}
         </span>
         <span className="trk-tool-chip">{stage.toolName || 'write'}</span>
         <span className="trk-foot-spacer" />
+        {changeBlocks > 0 && <span className="trk-stat trk-stat--blocks">{changeBlocks} 处改动</span>}
         <span className="trk-stat trk-stat--add">+{added}</span>
         <span className="trk-stat trk-stat--del">−{removed}</span>
-        <span className="trk-stat trk-stat--lines">{total} 行</span>
+        <span className="trk-stat trk-stat--lines">{code} 行</span>
       </div>
     </section>
   )
@@ -1099,7 +1182,7 @@ export function TrackView({
       <div className="brand">
         <span className="brand-mark"><TrackIcon name="ops" size={16} strokeWidth={2.1} /></span>
         <span className="brand-copy">
-          <span className="brand-name">Agent Ops</span>
+          <span className="brand-name">Trace</span>
           <span className="brand-sub">实时操作</span>
         </span>
       </div>
@@ -1170,7 +1253,7 @@ export function TrackView({
             {stage.kind === 'file' && <><span className="status-sep">·</span><span className="trk-status-lang">{stage.files.length} 个文件</span></>}
             {Number.isFinite(elapsed) && <><span className="status-sep">·</span><span>{formatDuration(elapsed)}</span></>}
             <span className="statusbar-spacer" />
-            <span className="statusbar-mono">{stage.kind === 'file' ? 'LIVE EDITOR' : 'agentOperations'}</span>
+            <span className="statusbar-mono">{stage.kind === 'file' ? 'LIVE EDITOR' : 'TRACE'}</span>
           </footer>
         </>
       )}

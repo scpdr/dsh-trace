@@ -1,22 +1,23 @@
 {
-  "name": "dsh-agent-ops",
-  "version": "0.2.0",
-  "description": "Agent Ops — a JetBrains-inspired live IDE and operation timeline for DeepSeek Harness.",
+  "name": "dsh-trace",
+  "version": "0.3.0",
+  "description": "Trace — a JetBrains-inspired live editor and operation timeline for DeepSeek Harness agents.",
   "license": "MIT",
   "author": "scpdr",
-  "homepage": "https://github.com/scpdr/dsh-agent-ops#readme",
+  "homepage": "https://github.com/scpdr/dsh-trace#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/scpdr/dsh-agent-ops.git"
+    "url": "https://github.com/scpdr/dsh-trace.git"
   },
   "bugs": {
-    "url": "https://github.com/scpdr/dsh-agent-ops/issues"
+    "url": "https://github.com/scpdr/dsh-trace/issues"
   },
   "keywords": [
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
-    "agent-ops",
+    "trace",
+    "live-coding",
     "timeline",
     "jetbrains"
   ],

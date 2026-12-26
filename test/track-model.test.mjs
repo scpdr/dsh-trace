@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  compactDiffRows,
+  countChangeBlocks,
   computeLineDiffRows,
   countFileRows,
   createTrackStore,
@@ -310,4 +312,53 @@ test('character-budget reveal slices the boundary row and keeps blank rows', () 
   assert.equal(halfway.at(-2).newNo, 2, 'the empty trailing line still gets its caret')
   assert.equal(revealRowsByBudget(rows, 47).length, rows.length)
   assert.deepEqual(revealRowsByBudget(null, 10), [])
+})
+
+test('compactDiffRows keeps three context lines around changes and folds the rest', () => {
+  const rows = [
+    ...Array.from({ length: 10 }, (_, i) => ({ type: 'ctx', oldNo: i + 1, newNo: i + 1, text: `before ${i}` })),
+    { type: 'del', oldNo: 11, newNo: null, text: 'old' },
+    { type: 'add', oldNo: null, newNo: 11, text: 'new' },
+    ...Array.from({ length: 12 }, (_, i) => ({ type: 'ctx', oldNo: 12 + i, newNo: 12 + i, text: `after ${i}` })),
+  ]
+  const compact = compactDiffRows(rows, 3)
+  assert.deepEqual(compact.map((row) => row.type), [
+    'skip', 'ctx', 'ctx', 'ctx', 'del', 'add', 'ctx', 'ctx', 'ctx', 'skip',
+  ])
+  assert.equal(compact[0].count, 7)
+  assert.equal(compact.at(-1).count, 9)
+  assert.equal(compact.filter((row) => row.type === 'ctx').length, 6)
+  assert.equal(countChangeBlocks(compact), 1)
+  assert.equal(countFileRows(compact).added, 1)
+  assert.equal(countFileRows(compact).removed, 1)
+})
+
+test('compactDiffRows leaves an unchanged file alone and change blocks count separately', () => {
+  const unchanged = [
+    { type: 'ctx', oldNo: 1, newNo: 1, text: 'a' },
+    { type: 'ctx', oldNo: 2, newNo: 2, text: 'b' },
+  ]
+  const copy = compactDiffRows(unchanged)
+  assert.deepEqual(copy, unchanged)
+  assert.notEqual(copy, unchanged)
+  assert.equal(countChangeBlocks(unchanged), 0)
+  assert.equal(countChangeBlocks([
+    { type: 'del', text: 'old' },
+    { type: 'add', text: 'new' },
+    { type: 'ctx', text: 'same' },
+    { type: 'add', text: 'another' },
+  ]), 2)
+})
+
+test('skip rows do not consume typing budget', () => {
+  const rows = [
+    { type: 'skip', count: 20, text: '' },
+    { type: 'add', newNo: 1, text: 'abc' },
+    { type: 'skip', count: 4, text: '' },
+  ]
+  assert.equal(rowTextLength(rows), 3)
+  assert.deepEqual(revealRowsByBudget(rows, 2), [
+    { type: 'skip', count: 20, text: '' },
+    { type: 'add', newNo: 1, text: 'ab', typing: true },
+  ])
 })

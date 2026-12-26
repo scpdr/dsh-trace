@@ -181,7 +181,7 @@ test('large output is clipped in the middle and marked truncated', () => {
   const op = state.operations[0]
   assert.equal(op.outputTruncated, true)
   assert.ok(op.output.length < 40_000)
-  assert.match(op.output, /characters hidden by Agent Ops/)
+  assert.match(op.output, /characters hidden by Trace/)
   assert.ok(op.output.startsWith('x'.repeat(100)))
   assert.ok(op.output.endsWith('x'.repeat(100)))
 })

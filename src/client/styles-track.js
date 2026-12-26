@@ -405,11 +405,11 @@ export const TRACK_STYLES = `
 
 .trk-line.is-front {
   border-left-color: var(--ops-accent);
-  animation: trkLineIn 0.4s ease-out both;
 }
 
 .trk-line.is-front:not(.trk-line--add):not(.trk-line--del):not(.trk-line--hunk) {
   background: color-mix(in srgb, var(--ops-accent) 5.5%, transparent);
+  animation: trkLineIn 0.4s ease-out both;
 }
 
 .trk-ln {
@@ -436,6 +436,22 @@ export const TRACK_STYLES = `
   opacity: 0.5;
 }
 
+.trk-sign {
+  flex: none;
+  width: 15px;
+  color: var(--ops-text-4);
+  font-family: var(--ops-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: inherit;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.trk-sign--add { color: var(--trk-green); }
+.trk-sign--del { color: var(--trk-red); }
+
 .trk-src {
   display: block;
   padding-right: 26px;
@@ -444,24 +460,26 @@ export const TRACK_STYLES = `
 }
 
 .trk-line--add {
-  background: color-mix(in srgb, var(--trk-green) 13%, transparent);
+  border-left-color: var(--trk-green);
+  background: color-mix(in srgb, var(--trk-green) 17%, transparent);
 }
 
 .trk-line--del {
-  background: color-mix(in srgb, var(--trk-red) 12%, transparent);
+  border-left-color: var(--trk-red);
+  background: color-mix(in srgb, var(--trk-red) 15%, transparent);
 }
 
 .trk-line--add .trk-ln--new {
   color: var(--trk-green);
   opacity: 0.95;
-  background: color-mix(in srgb, var(--trk-green) 11%, transparent);
+  background: color-mix(in srgb, var(--trk-green) 17%, transparent);
   box-shadow: inset 2px 0 0 color-mix(in srgb, var(--trk-green) 55%, transparent);
 }
 
 .trk-line--del .trk-ln--old {
   color: var(--trk-red);
   opacity: 0.95;
-  background: color-mix(in srgb, var(--trk-red) 11%, transparent);
+  background: color-mix(in srgb, var(--trk-red) 17%, transparent);
   box-shadow: inset 2px 0 0 color-mix(in srgb, var(--trk-red) 55%, transparent);
 }
 
@@ -471,6 +489,21 @@ export const TRACK_STYLES = `
 
 .trk-line--add .trk-src {
   color: color-mix(in srgb, var(--ops-text) 90%, var(--trk-green) 10%);
+}
+
+/* Every freshly typed green line lands with a soft sweep; every old line
+   that just turned into a deletion flashes red as the rewrite starts. */
+.trk-line--add.is-live {
+  animation: trkAddIn 0.46s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+
+.trk-line--del.is-live {
+  animation: trkDelIn 0.5s ease-out both;
+}
+
+.trk-line--add.is-typing .trk-src,
+.trk-line--del.is-typing .trk-src {
+  text-shadow: 0 0 10px color-mix(in srgb, currentColor 26%, transparent);
 }
 
 .trk-line--hunk {
@@ -491,6 +524,34 @@ export const TRACK_STYLES = `
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.trk-line--skip {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  margin: 4px 0;
+  padding: 1px 12px;
+  border-left: 0;
+  border-top: 0.5px solid var(--trk-border-soft);
+  border-bottom: 0.5px solid var(--trk-border-soft);
+  background: color-mix(in srgb, var(--ops-text) 2.6%, transparent);
+  color: var(--ops-text-4);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.trk-skip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.trk-skip-dots {
+  color: var(--ops-text-4);
+  font-family: var(--ops-mono);
+  letter-spacing: 0.08em;
 }
 
 .trk-line.is-trailing {
@@ -589,6 +650,151 @@ export const TRACK_STYLES = `
   animation: trkProgress 1.35s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
+/* A two-pixel overview ruler: green and red runs mirror the diff below. */
+.trk-diffmap {
+  flex: none;
+  display: flex;
+  gap: 1px;
+  height: 3px;
+  padding: 0 1px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ops-text) 3.5%, transparent);
+}
+
+.trk-diffmap i {
+  display: block;
+  flex-basis: 0;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.trk-diffmap i.is-add { background: color-mix(in srgb, var(--trk-green) 78%, transparent); }
+.trk-diffmap i.is-del { background: color-mix(in srgb, var(--trk-red) 78%, transparent); }
+
+/* Live “someone is typing here” ribbon above the code. */
+.trk-writing {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px 7px 9px;
+  border-bottom: 0.5px solid var(--trk-border-soft);
+  background:
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--trk-green) 10%, transparent),
+      color-mix(in srgb, var(--ops-accent) 4%, transparent) 58%,
+      transparent);
+  animation: trkWritingIn 0.3s ease-out both;
+}
+
+.trk-writing--rewrite {
+  background:
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--trk-red) 9%, transparent),
+      color-mix(in srgb, var(--trk-green) 10%, transparent) 62%,
+      transparent);
+}
+
+.trk-writing--read {
+  background: color-mix(in srgb, var(--ops-accent) 5%, transparent);
+}
+
+.trk-writing-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 0.5px solid color-mix(in srgb, var(--trk-green) 36%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--trk-green) 13%, var(--trk-panel-bg));
+  color: var(--trk-green);
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--trk-green) 16%, transparent);
+  animation: trkQuill 1.65s ease-in-out infinite;
+}
+
+.trk-writing--rewrite .trk-writing-icon {
+  border-color: color-mix(in srgb, var(--ops-accent) 36%, transparent);
+  background: color-mix(in srgb, var(--ops-accent) 13%, var(--trk-panel-bg));
+  color: var(--ops-accent);
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--ops-accent) 16%, transparent);
+}
+
+.trk-writing--read .trk-writing-icon {
+  color: var(--ops-text-3);
+  border-color: var(--trk-border-soft);
+  background: color-mix(in srgb, var(--ops-text) 5%, transparent);
+  box-shadow: none;
+  animation: none;
+}
+
+.trk-writing-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.trk-writing-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--ops-text-2);
+  font-family: var(--ops-sans);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trk-writing-title b {
+  color: var(--ops-accent);
+  font-family: var(--ops-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.trk-writing--rewrite .trk-writing-title b { color: var(--trk-red); }
+
+.trk-writing-sub {
+  overflow: hidden;
+  color: var(--ops-text-4);
+  font-size: 9px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trk-writing-meter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 17px;
+  height: 16px;
+}
+
+.trk-writing-meter i {
+  display: block;
+  width: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--trk-green);
+  animation: trkMeter 0.85s ease-in-out infinite;
+}
+
+.trk-writing-meter i:nth-child(2) { animation-delay: 0.11s; }
+.trk-writing-meter i:nth-child(3) { animation-delay: 0.22s; }
+.trk-writing-meter i:nth-child(4) { animation-delay: 0.33s; }
+.trk-writing--rewrite .trk-writing-meter i:nth-child(odd) { background: var(--trk-red); }
+.trk-writing--read .trk-writing-meter i { background: var(--ops-text-4); animation-duration: 1.5s; }
+
 .trk-editor-foot {
   flex: none;
   display: flex;
@@ -645,6 +851,16 @@ export const TRACK_STYLES = `
 
 .trk-stat--add { color: var(--trk-green); }
 .trk-stat--del { color: var(--trk-red); }
+.trk-stat--add,
+.trk-stat--del {
+  padding: 2px 5px;
+  border-radius: 3px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.trk-stat--add { background: color-mix(in srgb, var(--trk-green) 12%, transparent); }
+.trk-stat--del { background: color-mix(in srgb, var(--trk-red) 11%, transparent); }
+.trk-stat--blocks { color: var(--ops-text-3); }
 .trk-stat--lines { color: var(--ops-text-4); }
 
 /* Floating “jump to live” actions sit over the scroll surface. */
@@ -1544,6 +1760,49 @@ export const TRACK_STYLES = `
 @keyframes trkLineIn {
   from { background-color: color-mix(in srgb, var(--ops-accent) 19%, transparent); }
   to { background-color: transparent; }
+}
+
+@keyframes trkAddIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px);
+    background-color: color-mix(in srgb, var(--trk-green) 42%, transparent);
+  }
+  58% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+    background-color: color-mix(in srgb, var(--trk-green) 17%, transparent);
+  }
+}
+
+@keyframes trkDelIn {
+  0% {
+    background-color: color-mix(in srgb, var(--trk-red) 34%, transparent);
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--trk-red) 85%, transparent);
+  }
+  100% {
+    background-color: color-mix(in srgb, var(--trk-red) 15%, transparent);
+    box-shadow: inset 0 0 0 transparent;
+  }
+}
+
+@keyframes trkWritingIn {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes trkQuill {
+  0%, 100% { transform: translate(0, 0) rotate(-5deg); }
+  50% { transform: translate(1px, -1px) rotate(4deg); }
+}
+
+@keyframes trkMeter {
+  0%, 100% { height: 4px; opacity: 0.4; }
+  50% { height: 15px; opacity: 1; }
 }
 
 @keyframes trkProgress {

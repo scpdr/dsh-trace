@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Build intermediates
+lib/.client.raw.cjs
+*.tsbuildinfo
+
+# Local scratch / editor files
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+
+# Keep the committed runtime artifacts in lib/ (lib/client.js, lib/index.js).

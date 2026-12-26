@@ -1,0 +1,6 @@
+# Agent Ops bundle patch — inserts the host plugin row. The host half registers
+# the `agentOperations` session projection; `dsh.client` in package.json tells
+# DSH to load the browser half from ./lib/client.js.
+- insert:
+    - id: dsh-agent-ops
+      name: dsh-agent-ops

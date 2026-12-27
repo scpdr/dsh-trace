@@ -961,7 +961,11 @@ export const TRACK_STYLES = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Safe centering keeps short cards centered, but tall parameter/output
+     streams start at the top instead of clipping their icon and title above
+     the scroll origin where no scrollbar can reach them. */
+  justify-content: flex-start;
+  justify-content: safe center;
   padding: 24px 22px 30px;
   overflow: auto;
   text-align: center;
@@ -1096,6 +1100,17 @@ export const TRACK_STYLES = `
   height: 9px;
   border-color: color-mix(in srgb, var(--ops-accent) 24%, transparent);
   border-top-color: var(--ops-accent);
+}
+
+/* The scrollable stage bodies centre their contents when there is room.
+   Without this, the default flex-shrink squeezes the icon and the output
+   box (which is overflow:hidden) to fit instead of letting the body
+   overflow; the output's inner <pre> then clips the icon/title above it
+   and dragging its scrollbar can never reveal them. */
+.trk-tool-body > *,
+.trk-generic-body > *,
+.trk-thinking-body > * {
+  flex-shrink: 0;
 }
 
 /* ── Live Track: terminal run ──────────────────────────────────────────── */
@@ -1243,7 +1258,8 @@ export const TRACK_STYLES = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  justify-content: safe center;
   padding: 28px 22px 34px;
   overflow: auto;
   text-align: center;
@@ -1394,7 +1410,8 @@ export const TRACK_STYLES = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  justify-content: safe center;
   padding: 28px 24px 36px;
   overflow: auto;
   text-align: center;
@@ -2164,7 +2181,8 @@ export const TRACK_STYLES = `
 .trk-tool-stage .trk-tool-body {
   position: relative;
   align-items: stretch;
-  justify-content: center;
+  justify-content: flex-start;
+  justify-content: safe center;
   gap: 18px;
   padding: 26px 18px 26px;
   overflow: auto;
@@ -4192,6 +4210,11 @@ export const TRACK_STYLES = `
 
 .trk-mini-viewport .trk-generic-body {
   padding: 14px 14px 18px;
+}
+
+.trk-mini-viewport .trk-generic-output pre {
+  max-height: none;
+  overflow: visible;
 }
 
 .trk-mini-viewport .trk-generic-icon {

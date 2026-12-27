@@ -346,3 +346,29 @@ test('overview renders one live mini trace per Agent without a merged timeline',
   assert.match(stylesSource, /\.trk-mini-viewport \.trk-scroll,\s*\.trk-mini-viewport \.trk-prose-wrap \{\s*overscroll-behavior: contain;/)
   assert.match(stylesSource, /prefers-reduced-motion: reduce[\s\S]*\.trk-root \*[\s\S]*animation: none !important;[\s\S]*transition: none !important;/)
 })
+
+test('tall operation bodies keep their icon and title reachable above the fold', () => {
+  const stylesSource = readFileSync(new URL('../src/client/styles-track.js', import.meta.url), 'utf8')
+  for (const selector of [
+    String.raw`\.trk-tool-body`,
+    String.raw`\.trk-generic-body`,
+    String.raw`\.trk-thinking-body`,
+    String.raw`\.trk-tool-stage \.trk-tool-body`,
+  ]) {
+    assert.match(
+      stylesSource,
+      new RegExp(String.raw`^${selector} \{[^}]*justify-content: flex-start;\s*justify-content: safe center;`, 'm'),
+      `${selector} must use safe centering so tall content is not clipped above the scroll origin`,
+    )
+  }
+  assert.match(
+    stylesSource,
+    /^\.trk-tool-body > \*,\n\.trk-generic-body > \*,\n\.trk-thinking-body > \* \{\n  flex-shrink: 0;\n\}/m,
+    'scrollable stage children must keep their natural height so the body actually scrolls instead of squeezing the icon and output',
+  )
+  assert.match(
+    stylesSource,
+    /\.trk-mini-viewport \.trk-generic-output pre \{\n  max-height: none;\n  overflow: visible;\n\}/,
+    'the mini generic stage should scroll as one page instead of trapping the wheel in a nested output scroller',
+  )
+})

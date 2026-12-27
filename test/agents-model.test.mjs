@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import {
@@ -248,4 +249,22 @@ test('teamSummary and recentAgentOperations aggregate across agents', () => {
   assert.equal(recentAgentOperations(agents, 0).length, 0)
   assert.equal(recentAgentOperations(agents).length, 4)
   assert.deepEqual(recentAgentOperations(null), [])
+})
+
+test('overview renders one live mini trace per Agent without a merged timeline', () => {
+  const agentsSource = readFileSync(new URL('../src/client/agents.jsx', import.meta.url), 'utf8')
+  assert.match(agentsSource, /list\.map\(\(agent\) => \(\s*<AgentMiniWindow/)
+  assert.match(agentsSource, /className="trk-mini-grid"/)
+  assert.match(agentsSource, /<AgentMiniTrace/)
+  assert.doesNotMatch(agentsSource, /ModeSwitch|recentAgentOperations|团队最近活动|trk-activity-feed/)
+
+  const trackSource = readFileSync(new URL('../src/client/track-view.jsx', import.meta.url), 'utf8')
+  assert.match(trackSource, /export function AgentMiniTrace/)
+  assert.match(trackSource, /useProjection\(sessions, sessionId, \{ retain: !isRoot \}\)/)
+  assert.match(trackSource, /useLiveTrack\(sessions, sessionId\)/)
+
+  const stylesSource = readFileSync(new URL('../src/client/styles-track.js', import.meta.url), 'utf8')
+  assert.match(stylesSource, /\.trk-mini-grid/)
+  assert.match(stylesSource, /@container \(max-width: 560px\)[\s\S]*\.trk-mini-grid \{ grid-template-columns: 1fr; \}/)
+  assert.match(stylesSource, /prefers-reduced-motion: reduce[\s\S]*\.trk-mini-orb-ring/)
 })

@@ -1510,6 +1510,7 @@ function TraceView({ sessions, sessionId }) {
   if (effective === 'overview') {
     return (
       <AgentOverview
+        sessions={sessions}
         agents={agents}
         mode={mode}
         onModeChange={onModeChange}

@@ -10,6 +10,7 @@ import {
   rowTextLength,
   selectTrackStage,
 } from './track-model.js'
+import { useProjection } from './use-projection.js'
 
 const EMPTY = []
 const ICON_PATHS = {
@@ -1217,6 +1218,332 @@ function ThinkingStage({ stage }) {
         </div>
       </div>
     </section>
+  )
+}
+
+/* ── Per-Agent mini traces for the team overview ─────────────────────────── */
+
+function miniStageInfo(stage, presentation) {
+  const kind = stage?.kind
+  if (kind === 'file') {
+    const file = stage.files?.[stage.files.length - 1]
+    const name = baseName(file?.path)
+    if (stage.attemptId) {
+      const verb = file?.previewMode === 'write' ? '正在书写' : file?.previewMode === 'edit' ? '正在重写' : '正在生成补丁'
+      return { icon: 'file', tone: 'file', label: `${verb} · ${name}` }
+    }
+    return { icon: 'file', tone: 'file', label: `${stage.op?.status === 'error' ? '文件操作失败' : '文件'} · ${name}` }
+  }
+  if (kind === 'console') {
+    const op = stage.op
+    return {
+      icon: 'terminal',
+      tone: 'terminal',
+      label: `${op?.status === 'running' ? '正在运行' : op?.status === 'error' ? '运行失败' : '命令'} · ${op?.title || '终端'}`,
+    }
+  }
+  if (kind === 'tool') {
+    const visual = toolVisual(stage.toolName)
+    return { icon: visual.icon, tone: visual.tone, label: `${visual.verb} · ${stage.toolName || 'tool'}` }
+  }
+  if (kind === 'prose') {
+    return {
+      icon: stage.thinking ? 'spark' : 'quill',
+      tone: 'agent',
+      label: stage.thinking ? '推理中' : '回复中',
+    }
+  }
+  if (kind === 'thinking') {
+    return { icon: 'spark', tone: 'agent', label: stage.title || '准备下一步' }
+  }
+  if (kind === 'operation') {
+    const op = stage.op
+    return { icon: opIconName(op), tone: op?.category || 'other', label: `${statusLabel(op?.status)} · ${op?.title || '操作'}` }
+  }
+  if (presentation?.waitingForModel) {
+    return { icon: 'spark', tone: 'agent', label: '等待模型下一步' }
+  }
+  return { icon: 'other', tone: 'other', label: '等待操作' }
+}
+
+function useMiniScroll(autoFollow, resetKey, followSignal) {
+  const scrollRef = useRef(null)
+  const atBottomRef = useRef(true)
+  const [atBottom, setAtBottom] = useState(true)
+
+  useEffect(() => {
+    atBottomRef.current = true
+    setAtBottom(true)
+    const el = scrollRef.current
+    if (el) el.scrollTop = 0
+  }, [resetKey])
+
+  useEffect(() => {
+    if (!autoFollow || !atBottomRef.current) return undefined
+    const el = scrollRef.current
+    if (!el) return undefined
+    const raf = window.requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [autoFollow, resetKey, followSignal])
+
+  const onScroll = () => {
+    const el = scrollRef.current
+    if (!el) return
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 24
+    atBottomRef.current = near
+    setAtBottom(near)
+  }
+
+  const jumpToBottom = () => {
+    atBottomRef.current = true
+    setAtBottom(true)
+    const el = scrollRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }
+
+  return { scrollRef, atBottom, onScroll, jumpToBottom }
+}
+
+function MiniJump({ autoFollow, onJump }) {
+  return (
+    <button type="button" className="trk-mini-jump" title={autoFollow ? '回到最新位置' : '回到末尾并重新开启自动跟随'} onClick={onJump}>
+      <TrackIcon name="arrowDown" size={11} />
+      {autoFollow ? '回到最新' : '回到末尾并跟随'}
+    </button>
+  )
+}
+
+function MiniEmpty({ hasSnapshot = true, waiting = false }) {
+  return (
+    <div className="trk-mini-empty">
+      <span className="trk-mini-empty-orb"><TrackIcon name={waiting ? 'spark' : 'other'} size={15} /></span>
+      <span>{waiting ? '等待模型下一步' : hasSnapshot ? '尚无操作 · 等待开始工作' : '正在连接该 Agent 的会话…'}</span>
+    </div>
+  )
+}
+
+function MiniFileStage({ stage, isStreaming, autoFollow, onEnableFollow }) {
+  const files = Array.isArray(stage.files) ? stage.files : EMPTY
+  const file = files[files.length - 1] ?? null
+  const lang = useMemo(() => languageForPath(file?.path), [file?.path])
+  const { rows, added, removed } = useMemo(
+    () => displayRowsFor(file, isStreaming && Boolean(file)),
+    [file, isStreaming],
+  )
+  const last = rows[rows.length - 1]
+  const followSignal = last ? `${rows.length}:${last.type}:${last.text?.length ?? 0}:${last.trailing ? 't' : ''}` : '0'
+  const { scrollRef, atBottom, onScroll, jumpToBottom } = useMiniScroll(autoFollow, file?.key ?? '', followSignal)
+
+  if (!file) return <MiniEmpty />
+  const jump = () => {
+    if (!autoFollow) onEnableFollow?.()
+    jumpToBottom()
+  }
+
+  return (
+    <div className="trk-mini-file">
+      <div className="trk-mini-file-head">
+        <span className={fileGlyphClass(lang)}>{lang.short}</span>
+        <span className="trk-mini-file-name" title={file.path || ''}>{baseName(file.path)}</span>
+        {files.length > 1 && <span className="trk-mini-file-count">{files.length} 文件</span>}
+        <span className="trk-mini-file-stat is-add">+{added}</span>
+        <span className="trk-mini-file-stat is-del">−{removed}</span>
+      </div>
+      <div className="trk-mini-scroll trk-mini-code" ref={scrollRef} onScroll={onScroll}>
+        <CodeRows rows={rows} lang={lang} showOldGutter={false} isStreaming={isStreaming} wrap />
+      </div>
+      {!atBottom && <MiniJump autoFollow={autoFollow} onJump={jump} />}
+    </div>
+  )
+}
+
+function MiniConsoleStage({ stage, isStreaming, autoFollow, onEnableFollow }) {
+  const op = stage.op
+  const running = isStreaming || op?.status === 'running'
+  const output = typeof op?.output === 'string' ? op.output : ''
+  const tail = output.length > 5000 ? output.slice(-5000) : output
+  const followSignal = `${tail.length}:${tail.charCodeAt(tail.length - 1) || 0}`
+  const { scrollRef, atBottom, onScroll, jumpToBottom } = useMiniScroll(autoFollow, op?.id || '', followSignal)
+  const jump = () => {
+    if (!autoFollow) onEnableFollow?.()
+    jumpToBottom()
+  }
+
+  return (
+    <div className={`trk-mini-console ${running ? 'is-running' : ''} ${op?.status === 'error' ? 'is-error' : ''}`}>
+      <div className="trk-mini-scroll trk-mini-console-body" ref={scrollRef} onScroll={onScroll}>
+        {op?.command && (
+          <div className="trk-mini-console-cmd">
+            <span className="trk-prompt">❯</span>
+            <code>{op.command}</code>
+          </div>
+        )}
+        {tail ? (
+          <pre className="trk-mini-console-text">{tail}{running && <span className="trk-caret" aria-hidden="true" />}</pre>
+        ) : running ? (
+          <div className="trk-mini-wait"><span className="spinner spinner--small" />进程运行中，等待输出…</div>
+        ) : (
+          <div className="trk-mini-muted">无输出</div>
+        )}
+      </div>
+      {!atBottom && <MiniJump autoFollow={autoFollow} onJump={jump} />}
+    </div>
+  )
+}
+
+function MiniToolStage({ stage }) {
+  const tool = stage.toolName || 'tool'
+  const visual = toolVisual(tool)
+  const draft = String(stage.command || stage.text || '')
+  const text = draft.length > 320 ? `${draft.slice(0, 320)}…` : draft
+  return (
+    <div className={`trk-mini-tool trk-mini-tool--${visual.tone}`}>
+      <div className="trk-mini-orb" aria-hidden="true">
+        <span className="trk-mini-orb-ring" />
+        <span className="trk-mini-orb-core"><TrackIcon name={visual.icon} size={17} strokeWidth={1.5} /></span>
+        <span className="trk-mini-orb-sat" />
+      </div>
+      <div className="trk-mini-tool-copy">
+        <div className="trk-mini-tool-name"><TrackIcon name={visual.icon} size={11} />{tool}<span>{visual.label}</span></div>
+        <div className="trk-mini-tool-draft">
+          {stage.command ? (
+            <><span className="trk-prompt">❯</span> <code>{text}</code></>
+          ) : text ? (
+            <code>{text}</code>
+          ) : (
+            <span className="trk-mini-muted">正在等待工具参数…</span>
+          )}
+          <span className="trk-caret" aria-hidden="true" />
+        </div>
+        <div className="trk-mini-tool-progress" aria-hidden="true"><span /></div>
+      </div>
+    </div>
+  )
+}
+
+function MiniProseStage({ stage, autoFollow, onEnableFollow }) {
+  const fullText = stage.text || ''
+  const text = fullText.length > 4000 ? fullText.slice(-4000) : fullText
+  const followSignal = `${text.length}:${text.charCodeAt(text.length - 1) || 0}`
+  const { scrollRef, atBottom, onScroll, jumpToBottom } = useMiniScroll(autoFollow, stage.stageKey || '', followSignal)
+  const jump = () => {
+    if (!autoFollow) onEnableFollow?.()
+    jumpToBottom()
+  }
+  return (
+    <div className={`trk-mini-prose ${stage.thinking ? 'is-thinking' : ''}`}>
+      <div className="trk-mini-scroll trk-mini-prose-body" ref={scrollRef} onScroll={onScroll}>
+        {text ? (
+          <p>{text}<span className="trk-caret trk-caret--after" aria-hidden="true" /></p>
+        ) : (
+          <span className="trk-mini-muted">{stage.thinking ? '正在推理…' : '正在组织回复…'}</span>
+        )}
+      </div>
+      {!atBottom && <MiniJump autoFollow={autoFollow} onJump={jump} />}
+    </div>
+  )
+}
+
+function MiniThinkingStage({ stage }) {
+  return (
+    <div className="trk-mini-thinking">
+      <div className="trk-mini-thinking-dots" aria-hidden="true"><span /><span /><span /></div>
+      <span>{stage.title || '正在准备下一步'}</span>
+    </div>
+  )
+}
+
+function MiniOperationStage({ stage }) {
+  const op = stage.op
+  const target = opTarget(op)
+  const output = typeof op?.output === 'string' ? op.output : ''
+  const tail = output.length > 900 ? output.slice(-900) : output
+  const running = op?.status === 'running'
+  return (
+    <div className="trk-mini-operation">
+      <div className="trk-mini-op-main">
+        <span className={`trk-mini-op-icon trk-mini-op-icon--${op?.category || 'other'}`}><TrackIcon name={opIconName(op)} size={14} /></span>
+        <div className="trk-mini-op-copy">
+          <span className="trk-mini-op-title">{op?.title || '操作'}</span>
+          {target && <span className="trk-mini-op-target" title={target}>{target}</span>}
+        </div>
+      </div>
+      {tail && <pre className="trk-mini-op-output">{tail}</pre>}
+      {running && !tail && <div className="trk-mini-wait"><span className="spinner spinner--small" />正在等待结果…</div>}
+    </div>
+  )
+}
+
+function MiniStageBody({ stage, isStreaming, autoFollow, onEnableFollow, hasSnapshot, waiting }) {
+  switch (stage.kind) {
+    case 'file':
+      return <MiniFileStage key={stage.stageKey} stage={stage} isStreaming={isStreaming} autoFollow={autoFollow} onEnableFollow={onEnableFollow} />
+    case 'console':
+      return <MiniConsoleStage key={stage.stageKey} stage={stage} isStreaming={isStreaming} autoFollow={autoFollow} onEnableFollow={onEnableFollow} />
+    case 'tool':
+      return <MiniToolStage key={stage.stageKey} stage={stage} />
+    case 'prose':
+      return <MiniProseStage key={stage.stageKey} stage={stage} autoFollow={autoFollow} onEnableFollow={onEnableFollow} />
+    case 'thinking':
+      return <MiniThinkingStage key={stage.stageKey} stage={stage} />
+    case 'operation':
+      return <MiniOperationStage key={stage.stageKey} stage={stage} />
+    default:
+      return <MiniEmpty hasSnapshot={hasSnapshot} waiting={waiting} />
+  }
+}
+
+/**
+ * A compact live trace for one Agent in the team overview. Each window has
+ * its own event subscription and auto-follow scroll, independent of the
+ * other windows and of the focused TrackView.
+ */
+export function AgentMiniTrace({
+  sessions,
+  sessionId,
+  isRoot = false,
+  hasSnapshot = true,
+  autoFollow = true,
+  onEnableFollow,
+}) {
+  const snapshot = useProjection(sessions, sessionId, { retain: !isRoot })
+  const { store, version } = useLiveTrack(sessions, sessionId)
+  const operations = Array.isArray(snapshot?.operations) ? snapshot.operations : EMPTY
+  const liveStage = useMemo(() => deriveLiveStage(store.getAttempts()), [store, version])
+  const durableStage = useMemo(() => pickDurableStage(operations), [operations])
+  const presentation = useMemo(() => selectTrackStage(liveStage, durableStage), [liveStage, durableStage])
+  const stage = presentation.stage
+  const info = miniStageInfo(stage, presentation)
+  const isStreaming = Boolean(stage.attemptId) || stage.op?.status === 'running'
+  const isError = stage.op?.status === 'error'
+  const activity = isError ? 'ERROR' : presentation.activity
+  const live = presentation.activity !== 'IDLE' || isStreaming
+
+  return (
+    <div className={`trk-mini-trace trk-mini-trace--${stage.kind}`} data-tone={info.tone} aria-label={info.label}>
+      <div className="trk-mini-strip">
+        <span className="trk-mini-kind">
+          <TrackIcon name={info.icon} size={11} />
+          <span>{info.label}</span>
+        </span>
+        <span className={`trk-mini-state ${live ? 'is-live' : ''} ${isError ? 'is-error' : ''}`}>
+          <i aria-hidden="true" />
+          {activity}
+        </span>
+      </div>
+      <div className="trk-mini-viewport">
+        <MiniStageBody
+          stage={stage}
+          isStreaming={isStreaming}
+          autoFollow={autoFollow}
+          onEnableFollow={onEnableFollow}
+          hasSnapshot={hasSnapshot}
+          waiting={presentation.waitingForModel}
+        />
+      </div>
+    </div>
   )
 }
 

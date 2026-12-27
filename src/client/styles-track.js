@@ -3590,6 +3590,750 @@ export const TRACK_STYLES = `
   white-space: nowrap;
 }
 
+/* ── Trace 0.5: per-Agent live windows ─────────────────────────────────── */
+
+.trk-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+.trk-agent-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 0.5px solid var(--trk-border);
+  border-radius: 11px;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--agent-color, var(--ops-accent)) 5%, var(--trk-panel-bg)), var(--trk-panel-bg) 42%);
+  color: var(--ops-text);
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.trk-agent-window::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 2px;
+  background: var(--agent-color);
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.trk-agent-window::after {
+  content: '';
+  position: absolute;
+  top: -42px;
+  right: -42px;
+  z-index: 0;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--agent-color) 17%, transparent), transparent 68%);
+  pointer-events: none;
+}
+
+.trk-agent-window > * {
+  position: relative;
+  z-index: 1;
+}
+
+.trk-agent-window:hover {
+  border-color: color-mix(in srgb, var(--agent-color) 34%, var(--trk-border));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14);
+  transform: translateY(-1px);
+}
+
+.trk-agent-window.is-running {
+  border-color: color-mix(in srgb, var(--agent-color) 32%, var(--trk-border));
+}
+
+.trk-agent-window.is-running::after {
+  animation: trkAvatarPulse 2.8s ease-in-out infinite;
+}
+
+.trk-agent-window.is-error {
+  border-color: color-mix(in srgb, var(--trk-red) 38%, var(--trk-border));
+}
+
+.trk-mini-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px 8px 12px;
+}
+
+.trk-mini-head .trk-agent-avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 9.5px;
+}
+
+.trk-agent-window.is-running .trk-agent-avatar {
+  animation: trkAvatarPulse 2.2s ease-in-out infinite;
+}
+
+.trk-mini-head-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trk-mini-name {
+  overflow: hidden;
+  color: var(--ops-text);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trk-mini-sub {
+  overflow: hidden;
+  color: var(--ops-text-4);
+  font-family: var(--ops-mono);
+  font-size: 8.5px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trk-mini-trace {
+  --mini-tone: var(--ops-accent);
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 8px;
+  overflow: hidden;
+  border: 0.5px solid var(--trk-border-soft);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--trk-editor-bg) 88%, var(--trk-panel-bg));
+}
+
+.trk-mini-trace[data-tone="file"] { --mini-tone: var(--trk-cat-file); }
+.trk-mini-trace[data-tone="terminal"] { --mini-tone: var(--trk-cat-terminal); }
+.trk-mini-trace[data-tone="search"] { --mini-tone: var(--trk-cat-search); }
+.trk-mini-trace[data-tone="web"] { --mini-tone: var(--trk-cat-web); }
+.trk-mini-trace[data-tone="agent"] { --mini-tone: var(--trk-cat-agent); }
+.trk-mini-trace[data-tone="other"] { --mini-tone: var(--trk-cat-other); }
+
+.trk-mini-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 8px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border-bottom: 0.5px solid var(--trk-border-soft);
+  background: color-mix(in srgb, var(--ops-text) 3%, transparent);
+}
+
+.trk-mini-kind {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--ops-text-3);
+  font-size: 9.5px;
+  font-weight: 550;
+  line-height: 1.2;
+}
+
+.trk-mini-kind svg {
+  flex: none;
+  color: var(--mini-tone);
+}
+
+.trk-mini-kind > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trk-mini-state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ops-text-4);
+  font-family: var(--ops-mono);
+  font-size: 7.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.trk-mini-state > i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.trk-mini-state.is-live {
+  color: var(--mini-tone);
+}
+
+.trk-mini-state.is-live > i {
+  animation: trkKickerPulse 1.6s ease-in-out infinite;
+}
+
+.trk-mini-state.is-error {
+  color: var(--trk-red);
+}
+
+.trk-mini-viewport {
+  position: relative;
+  height: 196px;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--trk-editor-bg);
+}
+
+.trk-mini-file,
+.trk-mini-console,
+.trk-mini-prose {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.trk-mini-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ops-text) 18%, transparent) transparent;
+}
+
+.trk-mini-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.trk-mini-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ops-text) 18%, transparent);
+  background-clip: padding-box;
+}
+
+.trk-mini-file-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border-bottom: 0.5px solid var(--trk-border-soft);
+  background: color-mix(in srgb, var(--ops-text) 2%, transparent);
+}
+
+.trk-mini-file-head .trk-fglyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  font-size: 6.5px;
+}
+
+.trk-mini-file-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ops-text-2);
+  font-family: var(--ops-mono);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trk-mini-file-count {
+  flex: none;
+  color: var(--ops-text-4);
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.trk-mini-file-stat {
+  flex: none;
+  font-family: var(--ops-mono);
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.trk-mini-file-stat.is-add { color: var(--trk-green); }
+.trk-mini-file-stat.is-del { color: var(--trk-red); }
+
+.trk-mini-code {
+  padding: 4px 0 10px;
+}
+
+.trk-mini-code .trk-lines {
+  font-size: 10.5px;
+  line-height: 1.58;
+}
+
+.trk-mini-code .trk-line {
+  min-height: 16.5px;
+}
+
+.trk-mini-code .trk-ln {
+  width: 30px;
+  padding-right: 5px;
+  font-size: 8.5px;
+}
+
+.trk-mini-code .trk-sign {
+  width: 12px;
+  font-size: 9px;
+}
+
+.trk-mini-code .trk-src {
+  padding-right: 10px;
+}
+
+.trk-mini-code .trk-line--hunk {
+  min-height: 18px;
+  margin: 3px 0;
+  padding: 1px 7px;
+  font-size: 8px;
+}
+
+.trk-mini-code .trk-line--skip {
+  min-height: 18px;
+  margin: 2px 0;
+  padding: 0 7px;
+  font-size: 8px;
+}
+
+.trk-mini-console-body {
+  padding: 7px 8px 10px;
+  background: color-mix(in srgb, var(--trk-panel-bg) 72%, var(--trk-editor-bg));
+  color: var(--ops-text-2);
+  font-family: var(--ops-mono);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.trk-mini-console-cmd {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 4px;
+  color: var(--ops-text);
+  font-weight: 550;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.trk-mini-console-cmd .trk-prompt {
+  flex: none;
+  color: var(--trk-cat-terminal);
+}
+
+.trk-mini-console-text {
+  margin: 0;
+  color: var(--ops-text-2);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.trk-mini-console.is-error .trk-mini-console-text {
+  color: color-mix(in srgb, var(--trk-red) 65%, var(--ops-text));
+}
+
+.trk-mini-prose-body {
+  padding: 8px 9px 10px;
+}
+
+.trk-mini-prose-body p {
+  margin: 0;
+  color: var(--ops-text-2);
+  font-family: var(--ops-sans);
+  font-size: 10.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.trk-mini-prose.is-thinking .trk-mini-prose-body p {
+  color: var(--ops-text-3);
+  font-style: italic;
+}
+
+.trk-mini-tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 12px;
+  background: radial-gradient(ellipse at 12% 50%, color-mix(in srgb, var(--mini-tone) 11%, transparent), transparent 55%);
+}
+
+.trk-mini-orb {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 0.5px solid color-mix(in srgb, var(--mini-tone) 30%, var(--trk-border));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--mini-tone) 9%, var(--trk-panel-bg));
+}
+
+.trk-mini-orb-ring {
+  position: absolute;
+  inset: -6px;
+  border: 1px dashed color-mix(in srgb, var(--mini-tone) 45%, transparent);
+  border-radius: 50%;
+  animation: trkMiniSpin 9s linear infinite;
+}
+
+.trk-mini-orb-core {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mini-tone) 76%, #111), color-mix(in srgb, var(--mini-tone) 48%, #4b3a86));
+  color: #fff;
+  box-shadow: 0 0 20px color-mix(in srgb, var(--mini-tone) 28%, transparent);
+  animation: trkCorePulse 2.4s ease-in-out infinite;
+}
+
+.trk-mini-orb-sat {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mini-tone);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--mini-tone) 65%, transparent);
+  animation: trkSatFloat 2.2s ease-in-out infinite;
+}
+
+.trk-mini-tool-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.trk-mini-tool-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ops-text);
+  font-family: var(--ops-mono);
+  font-size: 9.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trk-mini-tool-name svg {
+  flex: none;
+  color: var(--mini-tone);
+}
+
+.trk-mini-tool-name span {
+  margin-left: 2px;
+  color: var(--ops-text-4);
+  font-family: var(--ops-sans);
+  font-size: 8.5px;
+  font-weight: 500;
+}
+
+.trk-mini-tool-draft {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  max-height: 72px;
+  overflow: hidden;
+  padding: 6px 7px;
+  border: 0.5px solid var(--trk-border-soft);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--trk-editor-bg) 80%, transparent);
+  color: var(--ops-text-2);
+  font-family: var(--ops-mono);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.trk-mini-tool-draft code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.trk-mini-tool-draft .trk-prompt {
+  flex: none;
+  color: var(--mini-tone);
+}
+
+.trk-mini-tool-progress {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ops-text) 7%, transparent);
+}
+
+.trk-mini-tool-progress span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  width: 45%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--mini-tone), transparent);
+  animation: trkMiniProgress 1.7s ease-in-out infinite;
+}
+
+.trk-mini-thinking,
+.trk-mini-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 12px;
+  color: var(--ops-text-3);
+  font-size: 10px;
+  text-align: center;
+}
+
+.trk-mini-thinking-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.trk-mini-thinking-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mini-tone);
+  animation: trkMiniBounce 1.2s ease-in-out infinite;
+}
+
+.trk-mini-thinking-dots span:nth-child(2) { animation-delay: 0.15s; }
+.trk-mini-thinking-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+.trk-mini-empty-orb {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0.5px dashed var(--trk-border);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ops-text) 4%, transparent);
+  color: var(--ops-text-4);
+}
+
+.trk-mini-operation {
+  height: 100%;
+  overflow: auto;
+  padding: 10px 11px;
+  scrollbar-width: thin;
+}
+
+.trk-mini-op-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.trk-mini-op-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--mini-tone) 14%, transparent);
+  color: var(--mini-tone);
+}
+
+.trk-mini-op-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trk-mini-op-title {
+  overflow: hidden;
+  color: var(--ops-text);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trk-mini-op-target {
+  overflow: hidden;
+  color: var(--ops-text-4);
+  font-family: var(--ops-mono);
+  font-size: 8.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trk-mini-op-output {
+  max-height: 116px;
+  margin: 8px 0 0;
+  overflow: auto;
+  padding: 7px 8px;
+  border: 0.5px solid var(--trk-border-soft);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--trk-panel-bg) 68%, var(--trk-editor-bg));
+  color: var(--ops-text-2);
+  font-family: var(--ops-mono);
+  font-size: 9px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.trk-mini-wait {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--ops-text-3);
+  font-size: 9.5px;
+}
+
+.trk-mini-muted {
+  color: var(--ops-text-4);
+  font-size: 9.5px;
+  font-style: italic;
+}
+
+.trk-mini-jump {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0.5px solid color-mix(in srgb, var(--ops-accent) 40%, var(--trk-border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--trk-panel-bg) 92%, var(--ops-accent) 8%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  color: var(--ops-accent);
+  font-family: var(--ops-sans);
+  font-size: 8.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.trk-mini-jump:hover {
+  background: var(--ops-hover);
+}
+
+.trk-mini-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px 8px 12px;
+}
+
+.trk-mini-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  color: var(--ops-text-4);
+  font-size: 8.5px;
+  line-height: 1.4;
+}
+
+.trk-mini-stats b {
+  color: var(--ops-text-2);
+  font-family: var(--ops-mono);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.trk-mini-stats .is-running {
+  color: var(--trk-cat-terminal);
+}
+
+.trk-mini-focus {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 23px;
+  padding: 0 7px;
+  border: 0.5px solid color-mix(in srgb, var(--agent-color) 30%, var(--trk-border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--agent-color) 8%, transparent);
+  color: color-mix(in srgb, var(--agent-color) 65%, var(--ops-text) 35%);
+  font-family: var(--ops-sans);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.trk-mini-focus:hover {
+  border-color: color-mix(in srgb, var(--agent-color) 52%, var(--trk-border));
+  background: color-mix(in srgb, var(--agent-color) 16%, transparent);
+  color: var(--ops-text);
+}
+
+.trk-mini-focus svg {
+  transform: rotate(-90deg);
+}
+
 .trk-overview-empty {
   display: flex;
   flex-direction: column;
@@ -3664,6 +4408,23 @@ export const TRACK_STYLES = `
   50% { transform: scale(1.04); opacity: 1; }
 }
 
+@keyframes trkMiniSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes trkMiniProgress {
+  0% { left: -45%; opacity: 0; }
+  18% { opacity: 0.9; }
+  82% { opacity: 0.9; }
+  100% { left: 100%; opacity: 0; }
+}
+
+@keyframes trkMiniBounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
 @container (max-width: 560px) {
   .trk-view-toggle span { display: none; }
   .trk-view-toggle { padding: 0 5px; }
@@ -3685,6 +4446,8 @@ export const TRACK_STYLES = `
   .trk-overview-metric { padding: 8px 9px; }
   .trk-overview-metric-value { font-size: 17px; }
   .trk-agent-grid { grid-template-columns: 1fr; }
+  .trk-mini-grid { grid-template-columns: 1fr; }
+  .trk-mini-viewport { height: 184px; }
   .trk-feed-agent { width: 72px; }
   .trk-feed-time { display: none; }
   .trk-feed-cat { display: none; }
@@ -3704,6 +4467,10 @@ export const TRACK_STYLES = `
   .trk-agentbar-label { display: none; }
   .trk-agent-chip-count { display: none; }
   .trk-agent-chip-name { max-width: 86px; }
+  .trk-mini-head { padding: 8px 8px 7px 10px; }
+  .trk-mini-viewport { height: 176px; }
+  .trk-mini-stats { gap: 2px 6px; }
+  .trk-mini-sub { font-size: 8px; }
   .trk-feed-agent { width: 62px; }
   .trk-feed-agent-name { font-size: 9px; }
   .trk-tool-terminal-foot { align-items: flex-start; flex-direction: column; gap: 5px; }
@@ -3726,7 +4493,15 @@ export const TRACK_STYLES = `
   .trk-overview-core,
   .trk-overview-satellite,
   .trk-agent-card.is-running::after,
+  .trk-agent-window::after,
+  .trk-agent-window.is-running .trk-agent-avatar,
   .trk-agent-avatar,
+  .trk-mini-state.is-live > i,
+  .trk-mini-orb-ring,
+  .trk-mini-orb-core,
+  .trk-mini-orb-sat,
+  .trk-mini-tool-progress span,
+  .trk-mini-thinking-dots span,
   .trk-agent-status.is-running .trk-agent-status-dot,
   .trk-agent-chip.is-running .trk-agent-dot,
   .trk-feed-status.is-running svg,

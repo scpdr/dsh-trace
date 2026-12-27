@@ -1,60 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ModeSwitch, TrackIcon } from './track-view.jsx'
+import React, { useEffect, useMemo, useRef } from 'react'
+import { AgentMiniTrace, TrackIcon } from './track-view.jsx'
 import { useSessionList } from './use-projection.js'
-import {
-  collectAgents,
-  operationTime,
-  recentAgentOperations,
-  teamSummary,
-} from './agents-model.js'
-
-const CATEGORY_LABEL = {
-  file: '文件',
-  terminal: '命令',
-  search: '检索',
-  web: '网络',
-  agent: '智能体',
-  other: '其他',
-}
-
-const CATEGORY_ICON = {
-  file: 'file',
-  terminal: 'terminal',
-  search: 'search',
-  web: 'web',
-  agent: 'agent',
-  other: 'other',
-}
-
-function categoryOf(op) {
-  return Object.prototype.hasOwnProperty.call(CATEGORY_LABEL, op?.category) ? op.category : 'other'
-}
-
-function operationTarget(op) {
-  if (!op) return ''
-  return op.target || op.path || op.command || op.query || op.url || op.description || op.name || ''
-}
-
-function compactText(value, max = 110) {
-  const text = String(value ?? '').replace(/\s+/g, ' ').trim()
-  if (text.length <= max) return text
-  return `${text.slice(0, Math.max(1, max - 1))}…`
-}
+import { collectAgents, teamSummary } from './agents-model.js'
 
 function initialsOf(agent) {
   if (agent?.isRoot) return '主'
   const source = String(agent?.alias || agent?.displayName || 'A').trim()
   return Array.from(source).slice(0, 2).join('').toUpperCase()
-}
-
-function relativeTime(timestamp, now) {
-  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp <= 0) return '—'
-  const diff = Math.max(0, now - timestamp)
-  if (diff < 5_000) return '刚刚'
-  if (diff < 60_000) return `${Math.floor(diff / 1000)} 秒前`
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`
-  const date = new Date(timestamp)
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
 function statusText(agent) {
@@ -64,16 +16,10 @@ function statusText(agent) {
   return '等待'
 }
 
-function statusIcon(status) {
-  if (status === 'running') return 'spark'
-  if (status === 'error') return 'alert'
-  return 'check'
-}
-
 /**
  * Aggregate the root Agent and every local subagent from the Client's shared
- * session list. Children are retained by the focused view, not here; this hook
- * only requests their projections and polls while anything is running.
+ * session list. The individual mini traces retain the sessions they display;
+ * this hook only requests their projections and polls while anything runs.
  */
 export function useAgentUniverse(sessions, rootId, rootSnapshot, focusedId, focusedSnapshot, { refresh = true } = {}) {
   const list = useSessionList(sessions)
@@ -168,25 +114,25 @@ function Metric({ label, value, sub, tone }) {
   )
 }
 
-function AgentCard({ agent, active, onFocus, now }) {
+function AgentMiniWindow({ agent, sessions, autoFollow, onEnableFollow, onFocus }) {
   const stats = agent.stats
-  const latest = stats.latest
-  const total = Math.max(1, stats.total)
-  const categories = stats.categories
+  const handleClick = (event) => {
+    const target = event.target
+    if (target && typeof target.closest === 'function' && target.closest('button, a, input, select, textarea')) return
+    onFocus(agent.id)
+  }
   return (
-    <button
-      type="button"
-      className={`trk-agent-card ${active ? 'is-active' : ''} ${agent.running ? 'is-running' : ''}`}
+    <article
+      className={`trk-agent-window ${agent.running ? 'is-running' : ''} ${agent.hasError ? 'is-error' : ''}`}
       style={{ '--agent-color': agent.color }}
-      aria-pressed={active}
-      title={`专注 ${agent.displayName}`}
-      onClick={() => onFocus(agent.id)}
+      aria-label={`${agent.displayName} 的实时小窗`}
+      onClick={handleClick}
     >
-      <span className="trk-agent-card-head">
+      <header className="trk-mini-head">
         <span className="trk-agent-avatar">{initialsOf(agent)}</span>
-        <span className="trk-agent-card-title">
-          <span className="trk-agent-card-name">{agent.displayName}</span>
-          <span className="trk-agent-card-sub">
+        <span className="trk-mini-head-copy">
+          <span className="trk-mini-name">{agent.displayName}</span>
+          <span className="trk-mini-sub">
             {agent.isRoot ? (agent.title || '根会话') : (agent.alias && agent.alias !== agent.displayName ? agent.alias : agent.modeLabel)}
           </span>
         </span>
@@ -194,92 +140,46 @@ function AgentCard({ agent, active, onFocus, now }) {
           <span className="trk-agent-status-dot" />
           {statusText(agent)}
         </span>
-      </span>
+      </header>
 
-      <span className="trk-agent-card-stats">
-        <span className="trk-agent-card-stat"><b>{stats.total}</b><i>操作</i></span>
-        <span className="trk-agent-card-stat"><b>{stats.files}</b><i>文件</i></span>
-        <span className="trk-agent-card-stat"><b>{stats.commands}</b><i>命令</i></span>
-        <span className="trk-agent-card-stat"><b>{stats.running}</b><i>运行</i></span>
-      </span>
+      <AgentMiniTrace
+        sessions={sessions}
+        sessionId={agent.id}
+        isRoot={agent.isRoot}
+        hasSnapshot={agent.hasSnapshot}
+        autoFollow={autoFollow}
+        onEnableFollow={onEnableFollow}
+      />
 
-      <span className="trk-agent-catbar" aria-hidden="true">
-        {Object.entries(categories).filter(([, count]) => count > 0).map(([cat, count]) => (
-          <span
-            key={cat}
-            className="trk-agent-catbar-seg"
-            data-cat={cat}
-            style={{ width: `${(count / total) * 100}%` }}
-          />
-        ))}
-        {stats.total === 0 && <span className="trk-agent-catbar-empty" />}
-      </span>
-
-      <span className="trk-agent-card-latest">
-        {latest ? (
-          <>
-            <span className="trk-agent-latest-icon" data-cat={categoryOf(latest)}>
-              <TrackIcon name={CATEGORY_ICON[categoryOf(latest)]} size={12} />
-            </span>
-            <span className="trk-agent-latest-copy">
-              <span className="trk-agent-latest-title">{compactText(latest.title || latest.name || '操作', 42)}</span>
-              <span className="trk-agent-latest-target">{compactText(operationTarget(latest), 72)}</span>
-            </span>
-            <span className="trk-agent-latest-time">{relativeTime(stats.latestAt, now)}</span>
-          </>
-        ) : (
-          <span className="trk-agent-card-empty">尚无操作 · 等待该 Agent 开始工作</span>
-        )}
-      </span>
-
-      <span className="trk-agent-card-foot">
-        <span>{agent.modeLabel}{agent.depth > 0 ? ` · 深度 ${agent.depth}` : ''}</span>
-        <span className="trk-agent-focus">
-          {active ? '正在查看' : '专注此 Agent'}
-          <TrackIcon name="chevron" size={12} />
+      <footer className="trk-mini-foot">
+        <span className="trk-mini-stats">
+          <span><b>{stats.total}</b> 操作</span>
+          <span><b>{stats.files}</b> 文件</span>
+          <span><b>{stats.commands}</b> 命令</span>
+          {stats.running > 0 && <span className="is-running"><b>{stats.running}</b> 运行</span>}
         </span>
-      </span>
-    </button>
-  )
-}
-
-function ActivityRow({ agent, op, time, now, onFocus }) {
-  const category = categoryOf(op)
-  const target = operationTarget(op)
-  return (
-    <button
-      type="button"
-      className="trk-feed-row"
-      data-cat={category}
-      style={{ '--agent-color': agent.color }}
-      title={`在 ${agent.displayName} 中查看`}
-      onClick={() => onFocus(agent.id)}
-    >
-      <span className="trk-feed-agent">
-        <span className="trk-feed-agent-dot" />
-        <span className="trk-feed-agent-name">{compactText(agent.displayName, 22)}</span>
-      </span>
-      <span className={`trk-feed-status is-${op.status || 'success'}`}>
-        <TrackIcon name={statusIcon(op.status)} size={11} />
-      </span>
-      <span className="trk-feed-main">
-        <span className="trk-feed-title-line">
-          <span className="trk-feed-title">{compactText(op.title || op.name || '操作', 58)}</span>
-          <span className="trk-feed-cat" data-cat={category}>{CATEGORY_LABEL[category]}</span>
-        </span>
-        {target && <span className="trk-feed-target">{compactText(target, 120)}</span>}
-      </span>
-      <span className="trk-feed-time">{relativeTime(time, now)}</span>
-    </button>
+        <button
+          type="button"
+          className="trk-mini-focus"
+          title={`专注 ${agent.displayName}`}
+          aria-label={`专注 ${agent.displayName}`}
+          onClick={() => onFocus(agent.id)}
+        >
+          专注
+          <TrackIcon name="chevron" size={11} />
+        </button>
+      </footer>
+    </article>
   )
 }
 
 /**
- * The team-wide overview. It shares the Trace top bar and the Agent switcher
- * with the single-Agent views, so moving between "all agents" and one focused
- * Agent never loses the current mode.
+ * The team-wide overview. It keeps one small live Trace window per Agent,
+ * each following that Agent's own operations; selecting a window opens the
+ * focused workspace for that Agent.
  */
 export function AgentOverview({
+  sessions,
   agents,
   mode,
   onModeChange,
@@ -290,14 +190,13 @@ export function AgentOverview({
 }) {
   const list = Array.isArray(agents) ? agents : []
   const team = useMemo(() => teamSummary(list), [list])
-  const recent = useMemo(() => recentAgentOperations(list, 16), [list])
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    if (!list.some((agent) => agent.running)) return undefined
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [list])
+  const enableFollow = () => {
+    if (!autoFollow) onToggleAutoFollow?.()
+  }
+  const focusAgent = (id) => {
+    if (id !== 'overview' && mode !== 'track') onModeChange?.('track')
+    onSelectAgent(id)
+  }
 
   return (
     <div className="root trk-root trk-overview" data-ops-root="">
@@ -309,7 +208,6 @@ export function AgentOverview({
             <span className="brand-sub">Agent 总览</span>
           </span>
         </div>
-        <ModeSwitch mode={mode} onModeChange={onModeChange} />
         <span className={`live-badge ${team.runningAgents > 0 ? 'is-live' : ''}`}>
           <span className="live-dot" />
           {team.runningAgents > 0 ? 'LIVE' : 'IDLE'}
@@ -327,7 +225,7 @@ export function AgentOverview({
         </button>
       </header>
 
-      <AgentSwitcher agents={list} active={active} onSelect={onSelectAgent} />
+      <AgentSwitcher agents={list} active={active} onSelect={focusAgent} />
 
       <div className="trk-overview-scroll">
         <section className="trk-overview-hero">
@@ -336,8 +234,8 @@ export function AgentOverview({
               <span className="trk-overview-signal" />
               TEAM WORKSPACE
             </span>
-            <h2>全部 Agent，一块屏幕。</h2>
-            <p>总览每个 Agent 正在写的文件、运行的命令和最近动作。点击任意卡片，即可专注到单个 Agent 的工作现场。</p>
+            <h2>每个 Agent，一个实时小窗。</h2>
+            <p>小窗各自跟随对应 Agent 的 trace：文件、命令、工具调用和推理同步滚动。点击任意小窗或「专注」，进入该 Agent 的完整工作现场。</p>
           </div>
           <div className="trk-overview-orb" aria-hidden="true">
             <span className="trk-overview-orbit trk-overview-orbit-a" />
@@ -357,41 +255,25 @@ export function AgentOverview({
         </section>
 
         <div className="trk-overview-section-head">
-          <h3>Agent 名册</h3>
-          <span>点击卡片专注查看 · {list.length} 个成员</span>
+          <h3>Agent 实时小窗</h3>
+          <span>各自跟随对应 trace · {list.length} 个 Agent</span>
         </div>
-        <section className="trk-agent-grid">
-          {list.map((agent) => (
-            <AgentCard
-              key={agent.id}
-              agent={agent}
-              active={active === agent.id}
-              now={now}
-              onFocus={onSelectAgent}
-            />
-          ))}
-        </section>
-
-        <div className="trk-overview-section-head">
-          <h3>团队最近活动</h3>
-          <span>跨 Agent 合并 · 最新 {recent.length} 条</span>
-        </div>
-        {recent.length === 0 ? (
+        {list.length === 0 ? (
           <div className="trk-overview-empty">
             <span className="trk-overview-empty-icon"><TrackIcon name="history" size={22} /></span>
-            <b>还没有操作记录</b>
-            <span>当任意 Agent 开始写入文件或运行命令时，活动会实时出现在这里。</span>
+            <b>还没有可显示的 Agent</b>
+            <span>当会话创建子 Agent 或开始执行操作后，它们的小窗会出现在这里。</span>
           </div>
         ) : (
-          <section className="trk-activity-feed" aria-label="团队最近活动">
-            {recent.map(({ agent, op, time }) => (
-              <ActivityRow
-                key={`${agent.id}:${op.id ?? `${op.turn ?? ''}:${op.callId ?? ''}:${time}`}`}
+          <section className="trk-mini-grid" aria-label="Agent 实时小窗">
+            {list.map((agent) => (
+              <AgentMiniWindow
+                key={agent.id}
                 agent={agent}
-                op={op}
-                time={time}
-                now={now}
-                onFocus={onSelectAgent}
+                sessions={sessions}
+                autoFollow={autoFollow}
+                onEnableFollow={enableFollow}
+                onFocus={focusAgent}
               />
             ))}
           </section>
@@ -400,5 +282,3 @@ export function AgentOverview({
     </div>
   )
 }
-
-export { operationTime }

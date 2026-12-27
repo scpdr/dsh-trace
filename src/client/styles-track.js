@@ -55,7 +55,7 @@ export const TRACK_STYLES = `
   display: inline-flex;
   align-items: center;
   gap: 1px;
-  height: 26px;
+  height: 28px;
   padding: 2px;
   border: 0.5px solid var(--ops-border);
   border-radius: 6px;
@@ -66,14 +66,14 @@ export const TRACK_STYLES = `
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 20px;
-  padding: 0 6px;
+  height: 22px;
+  padding: 0 7px;
   border: 0;
   border-radius: 4px;
   background: transparent;
   color: var(--ops-text-3);
   font-family: var(--ops-sans);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -1854,7 +1854,7 @@ export const TRACK_STYLES = `
 
 @container (max-width: 430px) {
   .trk-mode-btn {
-    width: 25px;
+    width: 26px;
     padding: 0;
     justify-content: center;
   }
@@ -2772,19 +2772,15 @@ export const TRACK_STYLES = `
   --trk-cat-other: #8792a2;
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  row-gap: 5px;
   min-width: 0;
-  min-height: 38px;
-  padding: 5px 10px;
-  overflow-x: auto;
-  overflow-y: hidden;
+  padding: 6px 10px;
   border-bottom: 0.5px solid var(--trk-border-soft);
   background: color-mix(in srgb, var(--trk-panel-bg) 76%, var(--trk-editor-bg));
-  scrollbar-width: none;
 }
-
-.trk-agentbar::-webkit-scrollbar { display: none; }
 
 .trk-agentbar-label {
   flex: none;
@@ -2816,6 +2812,8 @@ export const TRACK_STYLES = `
 
 .trk-agentbar-chips {
   display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
   min-width: 0;
@@ -2826,15 +2824,16 @@ export const TRACK_STYLES = `
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 8px;
+  gap: 6px;
+  height: 28px;
+  max-width: 100%;
+  padding: 0 9px;
   border: 0.5px solid var(--trk-border);
   border-radius: 6px;
   background: color-mix(in srgb, var(--ops-text) 3%, transparent);
   color: var(--ops-text-2);
   font-family: var(--ops-sans);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 550;
   line-height: 1;
   white-space: nowrap;
@@ -2884,7 +2883,7 @@ export const TRACK_STYLES = `
 }
 
 .trk-agent-chip-name {
-  max-width: 108px;
+  max-width: 124px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -3969,6 +3968,14 @@ export const TRACK_STYLES = `
 
 .trk-mini-viewport .trk-editor-stage .trk-scroll {
   padding: 4px 0 12px;
+}
+
+/* Mini traces scroll on their own. Native scroll chaining is intentionally
+   kept off; AgentOverview forwards the leftover wheel delta to the page so
+   the lower Agent rows stay reachable without ever scrolling twice. */
+.trk-mini-viewport .trk-scroll,
+.trk-mini-viewport .trk-prose-wrap {
+  overscroll-behavior: contain;
 }
 
 .trk-mini-viewport .trk-lines {

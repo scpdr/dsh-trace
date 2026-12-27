@@ -59,6 +59,59 @@ export function agentModeLabel(mode) {
   return MODE_LABELS[mode] ?? MODE_LABELS.unknown
 }
 
+const AGENT_NAME_PROMPT = /^\s*You are\s+([A-Za-z0-9][A-Za-z0-9._-]{1,40})/i
+
+/** Keep an old catalog's long task description usable as a compact chip label. */
+function compactAgentLabel(label) {
+  const clean = firstString(label).replace(/\s+/g, ' ')
+  if (!clean) return ''
+  const clause = clean.split(/\s+(?:via|with|and|for|using|from|\+|&|[—–|·])\s+/i)[0].trim() || clean
+  const words = clause.split(' ')
+  if (words.length <= 1) return clause
+  let out = ''
+  for (const word of words) {
+    const next = out ? `${out} ${word}` : word
+    if (out && next.length > 24) break
+    out = next
+  }
+  return out || clause
+}
+
+/**
+ * The label of a subagent is its task description, which is often a full
+ * sentence. Prefer the short catalog name, recover a teammate role from the
+ * old session title ("You are verifier-gitops, a teammate"), and only then
+ * compact the description. The full displayName stays available for tooltips
+ * and the focused workspace.
+ */
+export function agentShortName({ name, alias, displayName, isRoot } = {}) {
+  if (isRoot) return '主 Agent'
+  const direct = firstString(name)
+  if (direct) return direct
+  const hint = firstString(alias)
+  const prompted = AGENT_NAME_PROMPT.exec(hint)
+  if (prompted) return prompted[1]
+  if (hint && hint.length <= 24) return hint
+  return compactAgentLabel(displayName) || hint || '子 Agent'
+}
+
+/**
+ * In the team overview a mini trace gets the wheel first. Only when that
+ * scroller cannot consume the gesture in the requested direction do we hand
+ * the leftover delta to the overview page. Keeping this as a small pure helper
+ * makes the boundary logic testable without a browser.
+ */
+export function overviewWheelDelta(scroller, outer, event) {
+  if (!scroller || !outer || !event || event.ctrlKey || !event.deltaY) return 0
+  const atTop = scroller.scrollTop <= 0
+  const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
+  if (!((event.deltaY > 0 && atBottom) || (event.deltaY < 0 && atTop))) return 0
+  let delta = event.deltaY
+  if (event.deltaMode === 1) delta *= 16
+  else if (event.deltaMode === 2) delta *= outer.clientHeight
+  return delta
+}
+
 export function operationTime(op) {
   if (!isObject(op)) return 0
   for (const key of ['endTime', 'finishedAt', 'updatedAt', 'startTime', 'startedAt', 'createdAt']) {
@@ -159,6 +212,7 @@ export function collectAgents({ rootId, rootSnapshot, list, focusedId, focusedSn
     const label = firstString(entry?.label)
     const alias = firstString(entry?.name, title, isRoot ? '主 Agent' : '')
     const displayName = isRoot ? '主 Agent' : firstString(label, alias, '子 Agent')
+    const shortName = agentShortName({ name: entry?.name, alias, displayName, isRoot })
     const mode = entry?.mode === 'external' ? 'external' : (MODE_LABELS[entry?.mode] ? entry.mode : 'unknown')
 
     agents.push({
@@ -167,6 +221,7 @@ export function collectAgents({ rootId, rootSnapshot, list, focusedId, focusedSn
       depth: node.depth,
       isRoot,
       displayName,
+      shortName,
       label,
       alias,
       title,
@@ -201,11 +256,17 @@ export function collectAgents({ rootId, rootSnapshot, list, focusedId, focusedSn
   // Two subagents can share a description; keep cards distinguishable without
   // mutating their catalog labels.
   const seen = new Map()
+  const seenShort = new Map()
   for (const agent of agents) {
     const key = agent.displayName.toLowerCase()
     const count = (seen.get(key) ?? 0) + 1
     seen.set(key, count)
     if (count > 1) agent.displayName = `${agent.displayName} #${count}`
+
+    const shortKey = agent.shortName.toLowerCase()
+    const shortCount = (seenShort.get(shortKey) ?? 0) + 1
+    seenShort.set(shortKey, shortCount)
+    if (shortCount > 1) agent.shortName = `${agent.shortName} #${shortCount}`
   }
   return agents
 }

@@ -16,11 +16,11 @@
 </p>
 
 <p align="center">
-  <img src="./docs/overview.png" alt="Trace 0.6.0 的 Agent 总览：每个 Agent 一个实时小窗，直接跟随自己的 Trace" width="360" />
-  <img src="./docs/focus.png" alt="Trace 0.6.0 专注模式：选中 Check README 子 Agent 后查看它自己的实时现场" width="360" />
+  <img src="./docs/overview.png" alt="Trace 0.6.1 的 Agent 总览：短名芯片不挤压，每个 Agent 一个实时小窗，直接跟随自己的 Trace" width="360" />
+  <img src="./docs/focus.png" alt="Trace 0.6.1 专注模式：选中 readme-checker 子 Agent 后查看它自己的实时现场" width="360" />
 </p>
 
-> 上图来自 DSH Desktop 中的实际运行截图：左边是 **Agent 总览**（每个 Agent 一个会自己滚动的实时 Trace 小窗），右边是点选 Check README 子 Agent 后进入的 **专注视图**。另有 [时间线视图截图](docs/timeline.png)。
+> 上图来自 DSH Desktop 中的实际运行截图：左边是 **Agent 总览**（每个 Agent 一个会自己滚动的实时 Trace 小窗，Agent 切换条使用短名并自动换行），右边是点选 readme-checker 子 Agent 后进入的 **专注视图**。另有 [时间线视图截图](docs/timeline.png)。
 
 ## 为什么是 Trace
 
@@ -30,6 +30,15 @@ Agent 干活时，过程通常淹没在很长的对话里：命令滚过去了�
 - **实时（Live）**：当前 Agent 正在生成的推理、文件内容和命令直接出现在“编辑器”里；等待时保持当前现场，不再跳到无关文件。
 - **时间线（Timeline）**：完整记录每一次操作，支持搜索、筛选、Turn 分组、Diff、真实输出和 Markdown 导出。
 - **一个面板，三种平级视角**：顶栏切换「总览 / 实时 / 时间线」；总览看团队，实时看“现在在写什么”，时间线看“这一整轮到底做了什么”。
+
+## 0.6.1：小窗滚到底后继续滚总览，Agent 短名不再挤
+
+0.6.0 的独立 tag / GitHub Release 保持不变；0.6.1 修复总览的两个使用细节：
+
+- **小窗与外层的滚轮交接**：小窗里的代码 / 控制台 / 文本还能滚动时，滚轮只滚小窗；小窗到顶或到底之后，剩余增量交给外层总览页面，不再卡在小窗边缘导致后面的 Agent 行看不到。总览只在小窗到达边界时接管滚轮，居中位置不会误滚页面。
+- **Agent 用短名显示**：优先使用子 Agent 目录里的 `name`，其次从旧会话标题 `You are <role>, a teammate` 还原角色名，再压缩过长的任务描述；完整描述保留在 tooltip 和专注视图。同名短名会自动加 `#2` 等后缀，头像取短名前两个字符。
+- **芯片自动换行、按钮更好点**：`AGENTS` 切换条不再横向裁切成长串省略号，改为一排排换行；芯片和顶栏视图按钮略微加大高度与字号，保留角色色、运行脉冲和操作计数。
+- **对应测试**：新增 `overviewWheelDelta` 的纯函数边界测试（像素 / 行 / 页 deltaMode、顶/底 / 中间位置、Ctrl 缩放），以及短名恢复、同名去重、切换条换行和滚轮挂载的源码契约；`npm test` 共 40 项通过，并在 Edge 中完成真实 CSS + 滚轮双向交接回归。
 
 ## 0.6.0：总览不混时间线，每个 Agent 的小窗跟随自己的 Trace
 
@@ -51,10 +60,11 @@ Agent 干活时，过程通常淹没在很长的对话里：命令滚过去了�
 
 - **团队名册**：以当前根会话为起点，从 `subagentCatalog` 投影和会话列表的投影缓存构建本地 Agent 树；忽略 `external` 外部 Agent，避免把不属于当前会话的成员混进团队。
 - **三视角顶栏**：多 Agent 会话时顶栏出现 `总览 / 实时 / 时间线` 三个平级按钮；总览是团队现场，实时是单个 Agent 的实时编辑器，时间线是单个 Agent 的完整操作历史。从总览点实时或时间线会打开主 Agent 的对应视图。
-- **Agent 切换条**：团队存在两个及以上 Agent 时，总览、实时、时间线顶部出现 `AGENTS` 切换条：主 Agent 和每个子 Agent 各自带颜色圆点、运行脉冲和操作数；总览不在 Agent 芯片里重复出现。
+- **Agent 切换条**：团队存在两个及以上 Agent 时，总览、实时、时间线顶部出现 `AGENTS` 切换条：主 Agent 和每个子 Agent 各自带颜色圆点、运行脉冲和操作数；芯片显示短名并自动换行，完整任务名放在 tooltip。总览不在 Agent 芯片里重复出现。
 - **总览指标**：`AGENTS`（运行中数量）、`OPERATIONS`（执行中数量）、`FILES`（命令次数）和 `ATTENTION`（需要查看的失败操作）；统计来自所有 Agent 的聚合。
 - **Agent 实时小窗**：每个成员显示名字 / 别名、状态、一个完整的独立实时舞台（与专注视图同一个 `TraceStage`）以及操作 / 文件 / 命令统计。舞台跟随该 Agent 的 live store 切换文件、控制台、工具、推理和错误现场；等待模型时保留上一份 durable 现场。
 - **小窗内自动跟随**：文件、命令输出和推理文本各自滚动；当用户在小窗中向上滚动，该小窗暂停跟随并显示跳转按钮。多个小窗的滚动位置与跟随状态互不干扰。
+- **滚轮交还总览**：小窗滚到边界后继续滚动会把剩余增量交给总览页面；小窗仍在中间时则先滚小窗，方便一路滚到后面的 Agent 行。
 - **专注**：点击任意小窗或「专注」进入该 Agent 的实时工作现场；如果当前偏好是时间线，也会切到实时视图。专注子 Agent 时保留其会话连接，切回总览不丢团队上下文。
 - **自动回退**：当前选中的子 Agent 不在名册中时，自动回到总览（单人会话则回到主 Agent）。
 
@@ -164,7 +174,7 @@ npm run build
 npm test
 ```
 
-DSH Desktop 会热加载插件更新（0.6.0 已在 0.3.0-rc.5 上实测）；如果界面没有刷新，在插件管理器里重新启用 Trace，或重启 DSH 即可。
+DSH Desktop 会热加载插件更新（0.6.1 已在 0.3.0-rc.5 上实测）；如果界面没有刷新，在插件管理器里重新启用 Trace，或重启 DSH 即可。
 
 ## 使用
 
@@ -218,7 +228,7 @@ scripts/build.mjs              构建 lib/index.js 与 lib/client.js
 scripts/wrap.mjs               把 esbuild 的 CJS 输出包成 DSH 客户端插件 envelope
 test/host.test.mjs             Projection reducer 的单元测试（12 项）
 test/track-model.test.mjs      流式解析、Diff、阶段推导、逐字揭示（16 项）
-test/agents-model.test.mjs     多 Agent 聚合、实时投影形状、颜色、选择与总览小窗契约（10 项）
+test/agents-model.test.mjs     多 Agent 聚合、实时投影形状、颜色、短名、选择、滚轮交接与总览小窗契约（12 项）
 lib/                           可直接加载的发布产物（已提交）
 ```
 
@@ -263,7 +273,7 @@ sessions.retain(childId) ─────▶ 专注子 Agent 的实时投影 / �
 ```bash
 npm run dev     # 监听 src/client 变化，增量重建 lib/client.js
 npm run build   # 构建 host 副本 + client bundle
-npm test        # node:test：host reducer + track-model + agents-model，共 38 项
+npm test        # node:test：host reducer + track-model + agents-model，共 40 项
 npm run wrap    # 手动重新封装 lib/.client.raw.cjs → lib/client.js
 ```
 
@@ -271,13 +281,13 @@ npm run wrap    # 手动重新封装 lib/.client.raw.cjs → lib/client.js
 
 发布前检查清单：
 
-0.6.0 已在 DSH Desktop 0.3.0-rc.5（Windows）中实测：顶栏三视角、总览每个 Agent 的完整实时小窗（各自跟随与滚动）、点击小窗 / 专注切换、返回总览、浅色 / 深色主题与窄栏宽度。`prefers-reduced-motion` 通过真实 CSS + DOM harness 在 Edge 中验证。
+0.6.1 已在 DSH Desktop 0.3.0-rc.5（Windows）中实测：顶栏三视角、总览每个 Agent 的完整实时小窗（短名、换行芯片、各自跟随）、点击小窗 / 专注切换与返回总览；总览小窗到边界后的双向滚轮交接及 `prefers-reduced-motion` 通过真实 CSS + DOM harness 在 Edge 中验证。0.6.0 已完成浅色 / 深色主题与窄栏宽度的实际截图回归，相关 CSS / 源码契约仍保留在测试中。
 
-- [x] `npm test` 通过（host 12 项 + track-model 16 项 + agents-model 10 项，共 38 项）
+- [x] `npm test` 通过（host 12 项 + track-model 16 项 + agents-model 12 项，共 40 项）
 - [x] `npm run build` 后 `lib/` 与源码一致；CI 状态见上方 badge
 - [x] 在 DSH Desktop 中重新加载插件，实际查看每个 Agent 的实时小窗、点击小窗与「专注」进入对应 Agent，并返回总览
-- [x] 浅色 / 深色主题、窄栏宽度与 `prefers-reduced-motion` 下的完整可读性回归
-- [x] `package.json` 版本号已更新并打 tag `v0.6.0`
+- [x] 0.6.1 总览滚轮交接、短名与换行芯片；浅色 / 深色、窄栏与 `prefers-reduced-motion` 的既有回归
+- [x] `package.json` 版本号已更新并打 tag `v0.6.1`
 
 ## 兼容性、隐私与限制
 
@@ -296,7 +306,7 @@ npm run wrap    # 手动重新封装 lib/.client.raw.cjs → lib/client.js
 
 ## English
 
-**Trace** is a DSH plugin that adds a JetBrains-inspired **live workspace** to the right sidebar. Version 0.6 keeps 0.5.0's per-Agent mini windows as a tagged release and completes the separation of overview and history: the top bar now has three peer views — **Overview**, **Live** and **Timeline**. Overview is a team-only live monitor with one compact `TraceStage` per local Agent (file drafts, diffs, terminal output, tool calls, reasoning and reply text); it never mixes in a timeline or merged activity feed. Every window subscribes to its own session, retains its child session and auto-follows its own scroll position; scrolling up in one window pauses only that window and reveals a jump-back button. Click a window or its Focus button to open that Agent's full live view, then switch to Timeline for its complete history; Overview takes you back. While the model is thinking between steps, the last durable scene stays in place instead of jumping to an unrelated file. **Live** view offers complete file drafts with line numbers and syntax highlighting, typewriter reveal, red/green diffs, console output, a color-coded `LIVE TOOL CALL` stage and jump-back controls. **Timeline** keeps the full searchable history with commands, outputs, unified diffs, filters, turn grouping, timing and copy actions. The host half is a read-only additive session projection (`agentOperations`); the client half registers the `Trace` right-sidebar tab, reads each session's event stream for live stages, and reads `subagentCatalog` / per-session projections from the shared session list for the team roster. Light/dark themes, narrow widths and `prefers-reduced-motion` were regression-tested for 0.6.0. No network calls, no telemetry, no tool interception.
+**Trace** is a DSH plugin that adds a JetBrains-inspired **live workspace** to the right sidebar. Version 0.6 keeps 0.5.0's per-Agent mini windows as a tagged release and completes the separation of overview and history: the top bar now has three peer views — **Overview**, **Live** and **Timeline**. Overview is a team-only live monitor with one compact `TraceStage` per local Agent (file drafts, diffs, terminal output, tool calls, reasoning and reply text); it never mixes in a timeline or merged activity feed. Every window subscribes to its own session, retains its child session and auto-follows its own scroll position; scrolling up in one window pauses only that window and reveals a jump-back button. Click a window or its Focus button to open that Agent's full live view, then switch to Timeline for its complete history; Overview takes you back. While the model is thinking between steps, the last durable scene stays in place instead of jumping to an unrelated file. **Live** view offers complete file drafts with line numbers and syntax highlighting, typewriter reveal, red/green diffs, console output, a color-coded `LIVE TOOL CALL` stage and jump-back controls. **Timeline** keeps the full searchable history with commands, outputs, unified diffs, filters, turn grouping, timing and copy actions. The host half is a read-only additive session projection (`agentOperations`); the client half registers the `Trace` right-sidebar tab, reads each session's event stream for live stages, and reads `subagentCatalog` / per-session projections from the shared session list for the team roster. Version 0.6.1 adds compact teammate names (catalog name or recovered role first, with the full task description in the tooltip and focused view), wraps the Agent switcher instead of clipping labels, and hands a wheel gesture from a mini trace at its top/bottom edge through to the overview page so lower Agent rows stay reachable. `npm test` now covers 40 checks. Light/dark themes, narrow widths and `prefers-reduced-motion` were regression-tested for 0.6.0, and those contracts remain covered. No network calls, no telemetry, no tool interception.
 
 Tested with DSH Desktop 0.3.0-rc.5 on Windows. Build with Node.js 22+:
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-trace",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Trace — a JetBrains-inspired live editor, multi-agent overview and operation timeline for DeepSeek Harness agents.",
   "license": "MIT",
   "author": "scpdr",

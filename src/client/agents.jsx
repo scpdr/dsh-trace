@@ -1,12 +1,20 @@
 import React, { useEffect, useMemo, useRef } from 'react'
 import { AgentMiniTrace, TrackIcon } from './track-view.jsx'
 import { useSessionList } from './use-projection.js'
-import { collectAgents, teamSummary } from './agents-model.js'
+import { collectAgents, overviewWheelDelta, teamSummary } from './agents-model.js'
 
 function initialsOf(agent) {
   if (agent?.isRoot) return '主'
-  const source = String(agent?.alias || agent?.displayName || 'A').trim()
+  const source = String(agent?.shortName || agent?.alias || agent?.displayName || 'A').trim()
   return Array.from(source).slice(0, 2).join('').toUpperCase()
+}
+
+function miniSubtitle(agent) {
+  if (agent.isRoot) return agent.title || '根会话'
+  const short = agent.shortName || agent.displayName
+  if (agent.displayName && agent.displayName !== short) return agent.displayName
+  if (agent.alias && agent.alias !== short) return agent.alias
+  return agent.modeLabel
 }
 
 function statusText(agent) {
@@ -83,11 +91,11 @@ export function AgentSwitcher({ agents, active, onSelect }) {
             className={`trk-agent-chip ${active === agent.id ? 'is-active' : ''} ${agent.running ? 'is-running' : ''}`}
             style={{ '--agent-color': agent.color }}
             aria-pressed={active === agent.id}
-            title={`${agent.displayName} · ${agent.modeLabel}${agent.alias && agent.alias !== agent.displayName ? ` · ${agent.alias}` : ''}`}
+            title={`${agent.shortName || agent.displayName}${agent.shortName && agent.shortName !== agent.displayName ? ` · ${agent.displayName}` : ''} · ${agent.modeLabel}${agent.alias && agent.alias !== agent.displayName && agent.alias !== agent.shortName ? ` · ${agent.alias}` : ''}`}
             onClick={() => onSelect(agent.id)}
           >
             <span className="trk-agent-dot" />
-            <span className="trk-agent-chip-name">{agent.displayName}</span>
+            <span className="trk-agent-chip-name">{agent.shortName || agent.displayName}</span>
             {agent.running && <span className="trk-agent-chip-pulse" aria-hidden="true" />}
             <span className="trk-agent-chip-count">{agent.stats.total}</span>
           </button>
@@ -124,9 +132,9 @@ function AgentMiniWindow({ agent, sessions, autoFollow, onEnableFollow, onFocus 
       <header className="trk-mini-head">
         <span className="trk-agent-avatar">{initialsOf(agent)}</span>
         <span className="trk-mini-head-copy">
-          <span className="trk-mini-name">{agent.displayName}</span>
+          <span className="trk-mini-name" title={agent.displayName}>{agent.shortName || agent.displayName}</span>
           <span className="trk-mini-sub">
-            {agent.isRoot ? (agent.title || '根会话') : (agent.alias && agent.alias !== agent.displayName ? agent.alias : agent.modeLabel)}
+            {miniSubtitle(agent)}
           </span>
         </span>
         <span className={`trk-agent-status is-${agent.status}`}>
@@ -164,6 +172,24 @@ function AgentMiniWindow({ agent, sessions, autoFollow, onEnableFollow, onFocus 
       </footer>
     </article>
   )
+}
+
+/**
+ * A mini trace has its own scrollbar. Once that scroller is at an edge, the
+ * wheel should continue through the overview page so the Agent rows below
+ * stay reachable (native scroll chaining is unreliable inside nested
+ * overflow-hidden Trace stages, so forward the leftover delta explicitly).
+ */
+function forwardOverviewWheel(event) {
+  if (event.ctrlKey || event.deltaY === 0) return
+  const outer = event.currentTarget
+  const target = event.target
+  const scroller = target && typeof target.closest === 'function'
+    ? target.closest('.trk-scroll, .trk-prose-wrap')
+    : null
+  if (!scroller || scroller === outer || !outer.contains(scroller)) return
+  const delta = overviewWheelDelta(scroller, outer, event)
+  if (delta) outer.scrollTop += delta
 }
 
 /**
@@ -217,7 +243,7 @@ export function AgentOverview({
 
       <AgentSwitcher agents={list} active={active} onSelect={focusAgent} />
 
-      <div className="trk-overview-scroll">
+      <div className="trk-overview-scroll" onWheel={forwardOverviewWheel}>
         <section className="trk-overview-hero">
           <div className="trk-overview-hero-copy">
             <span className="trk-overview-eyebrow">

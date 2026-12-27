@@ -6,9 +6,11 @@ import {
   AGENT_PALETTE,
   agentColorAt,
   agentModeLabel,
+  agentShortName,
   collectAgents,
   normalizeAgentSelection,
   operationTime,
+  overviewWheelDelta,
   recentAgentOperations,
   subagentEntriesOf,
   summarizeOperations,
@@ -23,6 +25,26 @@ test('subagent catalog accepts wire snapshots, values objects and arrays', () =>
   assert.deepEqual(subagentEntriesOf(entries), [])
   assert.deepEqual(subagentEntriesOf(null), [])
   assert.deepEqual(subagentEntriesOf({ subagentCatalog: [null, 'x', ...entries] }), entries)
+})
+
+test('overview wheel handoff only forwards at the mini trace boundary', () => {
+  const outer = { clientHeight: 600, scrollTop: 0 }
+  const scroller = { scrollTop: 934, clientHeight: 259, scrollHeight: 1193 }
+
+  assert.equal(overviewWheelDelta(scroller, outer, { deltaY: 120, deltaMode: 0 }), 120)
+  assert.equal(overviewWheelDelta(scroller, outer, { deltaY: 120, deltaMode: 1 }), 1920)
+  assert.equal(overviewWheelDelta(scroller, outer, { deltaY: 1, deltaMode: 2 }), 600)
+  assert.equal(overviewWheelDelta(scroller, outer, { deltaY: 120, deltaMode: 0, ctrlKey: true }), 0)
+
+  // Moving away from the bottom means the mini trace still owns the gesture.
+  scroller.scrollTop = 400
+  assert.equal(overviewWheelDelta(scroller, outer, { deltaY: 120, deltaMode: 0 }), 0)
+  assert.equal(overviewWheelDelta(scroller, outer, { deltaY: -120, deltaMode: 0 }), 0)
+
+  // At the top, only an upward wheel continues through the overview page.
+  scroller.scrollTop = 0
+  assert.equal(overviewWheelDelta(scroller, outer, { deltaY: 120, deltaMode: 0 }), 0)
+  assert.equal(overviewWheelDelta(scroller, outer, { deltaY: -120, deltaMode: 0 }), -120)
 })
 
 test('summarizeOperations counts categories, statuses and picks the newest operation', () => {
@@ -89,6 +111,7 @@ test('collectAgents builds a deterministic BFS roster and ignores external agent
   assert.deepEqual(agents.map((agent) => agent.depth), [0, 1, 1, 2])
   assert.deepEqual(agents.map((agent) => agent.parentId), [null, 'root', 'root', 'child-a'])
   assert.equal(agents[0].alias, 'Main session')
+  assert.deepEqual(agents.map((agent) => agent.shortName), ['主 Agent', 'Researcher', 'Researcher #2', 'Grand'])
   assert.equal(agents[0].isRoot, true)
   assert.equal(agents[0].modeLabel, '主 Agent')
   assert.equal(agents[1].modeLabel, '可续聊')
@@ -105,6 +128,37 @@ test('collectAgents builds a deterministic BFS roster and ignores external agent
   assert.equal(agents[1].color, AGENT_PALETTE[1])
   assert.equal(agents[3].color, AGENT_PALETTE[3])
   assert.equal(agents.length, 4)
+})
+
+test('agent short names recover teammate roles and keep old catalog labels compact', () => {
+  const rootSnapshot = {
+    operations: [],
+    subagentCatalog: [
+      { id: 'named', name: 'modeler-furniture', label: 'Models 4 static school blocks via headless Blockbench MCP', mode: 'continuable' },
+      { id: 'prompted', label: 'Git rollback test and independent build/asset QA', mode: 'continuable' },
+      { id: 'compact', label: 'Isometric model preview renderer', mode: 'continuable' },
+      { id: 'plain', label: 'Researcher', mode: 'continuable' },
+    ],
+  }
+  const list = {
+    byId: {
+      root: { title: 'Main session' },
+      named: { title: 'You are modeler-furniture, a teammate' },
+      prompted: { title: 'You are verifier-gitops, a teammate' },
+      compact: { title: 'Isometric model preview renderer' },
+      plain: { title: 'Researcher' },
+    },
+    projectionsBySession: {},
+  }
+  const agents = collectAgents({ rootId: 'root', rootSnapshot, list })
+  assert.deepEqual(agents.map((agent) => agent.shortName), [
+    '主 Agent', 'modeler-furniture', 'verifier-gitops', 'Isometric model preview', 'Researcher',
+  ])
+  assert.equal(agents[1].displayName, 'Models 4 static school blocks via headless Blockbench MCP')
+  assert.equal(agents[2].displayName, 'Git rollback test and independent build/asset QA')
+  assert.equal(agentShortName({ name: 'direct', alias: 'You are alias, a teammate', displayName: 'Long label' }), 'direct')
+  assert.equal(agentShortName({ alias: 'modeler-bell', displayName: 'Design bell animation timings' }), 'modeler-bell')
+  assert.equal(agentShortName({ isRoot: true, displayName: 'Long root label' }), '主 Agent')
 })
 
 test('collectAgents uses a focused snapshot when no roster projection is cached', () => {
@@ -256,6 +310,12 @@ test('overview renders one live mini trace per Agent without a merged timeline',
   assert.match(agentsSource, /list\.map\(\(agent\) => \(\s*<AgentMiniWindow/)
   assert.match(agentsSource, /className="trk-mini-grid"/)
   assert.match(agentsSource, /<AgentMiniTrace/)
+  assert.match(agentsSource, /<span className="trk-agent-chip-name">\{agent\.shortName \|\| agent\.displayName\}<\/span>/)
+  assert.match(agentsSource, /<span className="trk-mini-name" title=\{agent\.displayName\}>\{agent\.shortName \|\| agent\.displayName\}<\/span>/)
+  assert.match(agentsSource, /function forwardOverviewWheel\(event\)/)
+  assert.match(agentsSource, /target\.closest\('\.trk-scroll, \.trk-prose-wrap'\)/)
+  assert.match(agentsSource, /outer\.scrollTop \+= delta/)
+  assert.match(agentsSource, /<div className="trk-overview-scroll" onWheel=\{forwardOverviewWheel\}>/)
   assert.match(agentsSource, /viewSwitch = null/)
   assert.match(agentsSource, /\{viewSwitch\}/)
   assert.doesNotMatch(agentsSource, /recentAgentOperations|团队最近活动|trk-activity-feed/)
@@ -281,5 +341,8 @@ test('overview renders one live mini trace per Agent without a merged timeline',
   assert.match(stylesSource, /\.trk-mini-grid/)
   assert.match(stylesSource, /@container \(max-width: 560px\)[\s\S]*\.trk-mini-grid \{ grid-template-columns: 1fr; \}/)
   assert.match(stylesSource, /\.trk-mini-viewport > \.trk-stage \{/)
+  assert.match(stylesSource, /\.trk-agentbar \{[\s\S]*?flex-wrap: wrap;[\s\S]*?padding: 6px 10px;/)
+  assert.match(stylesSource, /\.trk-agentbar-chips \{[\s\S]*?flex-wrap: wrap;/)
+  assert.match(stylesSource, /\.trk-mini-viewport \.trk-scroll,\s*\.trk-mini-viewport \.trk-prose-wrap \{\s*overscroll-behavior: contain;/)
   assert.match(stylesSource, /prefers-reduced-motion: reduce[\s\S]*\.trk-root \*[\s\S]*animation: none !important;[\s\S]*transition: none !important;/)
 })

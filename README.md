@@ -115,7 +115,7 @@ Agent 干活时，过程通常淹没在很长的对话里：命令滚过去了�
 
 ### 从插件市场安装
 
-在 DSH Desktop 的 **插件市场（dshmarket）** 中搜索 **Trace** 并一键安装。市场条目来自社区精选目录 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)，收录后会自动出现在 dshmarket 中。
+在 DSH Desktop 的 **插件市场（dshmarket）** 中搜索 **Trace** 并一键安装。市场条目来自社区精选目录 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)，收录申请见 [awesome-dsh-plugin#27000](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27000)；合并后会自动出现在 dshmarket 中。
 
 ### 从 GitHub Release 安装（免构建）
 
@@ -306,3 +306,5 @@ npm install && npm run build && npm test
 ```
 
 Install the directory as a local DSH plugin bundle and enable it. Screenshots and full details are above (Chinese).
+
+From DSH Desktop you can also install Trace through **dshmarket** (search for **Trace**), or download the prebuilt `dsh-trace-*.tgz` from [Releases](https://github.com/scpdr/dsh-trace/releases/latest). Catalog submission: [awesome-dsh-plugin#27000](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27000).

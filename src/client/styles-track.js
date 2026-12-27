@@ -3804,326 +3804,12 @@ export const TRACK_STYLES = `
 
 .trk-mini-viewport {
   position: relative;
-  height: 196px;
+  height: 284px;
   min-height: 0;
   overflow: hidden;
   background: var(--trk-editor-bg);
 }
 
-.trk-mini-file,
-.trk-mini-console,
-.trk-mini-prose {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-
-.trk-mini-scroll {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--ops-text) 18%, transparent) transparent;
-}
-
-.trk-mini-scroll::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-.trk-mini-scroll::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ops-text) 18%, transparent);
-  background-clip: padding-box;
-}
-
-.trk-mini-file-head {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: 5px;
-  min-width: 0;
-  height: 26px;
-  padding: 0 7px;
-  border-bottom: 0.5px solid var(--trk-border-soft);
-  background: color-mix(in srgb, var(--ops-text) 2%, transparent);
-}
-
-.trk-mini-file-head .trk-fglyph {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  font-size: 6.5px;
-}
-
-.trk-mini-file-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ops-text-2);
-  font-family: var(--ops-mono);
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.trk-mini-file-count {
-  flex: none;
-  color: var(--ops-text-4);
-  font-size: 8px;
-  white-space: nowrap;
-}
-
-.trk-mini-file-stat {
-  flex: none;
-  font-family: var(--ops-mono);
-  font-size: 8px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.trk-mini-file-stat.is-add { color: var(--trk-green); }
-.trk-mini-file-stat.is-del { color: var(--trk-red); }
-
-.trk-mini-code {
-  padding: 4px 0 10px;
-}
-
-.trk-mini-code .trk-lines {
-  font-size: 10.5px;
-  line-height: 1.58;
-}
-
-.trk-mini-code .trk-line {
-  min-height: 16.5px;
-}
-
-.trk-mini-code .trk-ln {
-  width: 30px;
-  padding-right: 5px;
-  font-size: 8.5px;
-}
-
-.trk-mini-code .trk-sign {
-  width: 12px;
-  font-size: 9px;
-}
-
-.trk-mini-code .trk-src {
-  padding-right: 10px;
-}
-
-.trk-mini-code .trk-line--hunk {
-  min-height: 18px;
-  margin: 3px 0;
-  padding: 1px 7px;
-  font-size: 8px;
-}
-
-.trk-mini-code .trk-line--skip {
-  min-height: 18px;
-  margin: 2px 0;
-  padding: 0 7px;
-  font-size: 8px;
-}
-
-.trk-mini-console-body {
-  padding: 7px 8px 10px;
-  background: color-mix(in srgb, var(--trk-panel-bg) 72%, var(--trk-editor-bg));
-  color: var(--ops-text-2);
-  font-family: var(--ops-mono);
-  font-size: 10px;
-  line-height: 1.55;
-}
-
-.trk-mini-console-cmd {
-  display: flex;
-  gap: 5px;
-  margin-bottom: 4px;
-  color: var(--ops-text);
-  font-weight: 550;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.trk-mini-console-cmd .trk-prompt {
-  flex: none;
-  color: var(--trk-cat-terminal);
-}
-
-.trk-mini-console-text {
-  margin: 0;
-  color: var(--ops-text-2);
-  font: inherit;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.trk-mini-console.is-error .trk-mini-console-text {
-  color: color-mix(in srgb, var(--trk-red) 65%, var(--ops-text));
-}
-
-.trk-mini-prose-body {
-  padding: 8px 9px 10px;
-}
-
-.trk-mini-prose-body p {
-  margin: 0;
-  color: var(--ops-text-2);
-  font-family: var(--ops-sans);
-  font-size: 10.5px;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.trk-mini-prose.is-thinking .trk-mini-prose-body p {
-  color: var(--ops-text-3);
-  font-style: italic;
-}
-
-.trk-mini-tool {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 100%;
-  padding: 12px;
-  background: radial-gradient(ellipse at 12% 50%, color-mix(in srgb, var(--mini-tone) 11%, transparent), transparent 55%);
-}
-
-.trk-mini-orb {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border: 0.5px solid color-mix(in srgb, var(--mini-tone) 30%, var(--trk-border));
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--mini-tone) 9%, var(--trk-panel-bg));
-}
-
-.trk-mini-orb-ring {
-  position: absolute;
-  inset: -6px;
-  border: 1px dashed color-mix(in srgb, var(--mini-tone) 45%, transparent);
-  border-radius: 50%;
-  animation: trkMiniSpin 9s linear infinite;
-}
-
-.trk-mini-orb-core {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--mini-tone) 76%, #111), color-mix(in srgb, var(--mini-tone) 48%, #4b3a86));
-  color: #fff;
-  box-shadow: 0 0 20px color-mix(in srgb, var(--mini-tone) 28%, transparent);
-  animation: trkCorePulse 2.4s ease-in-out infinite;
-}
-
-.trk-mini-orb-sat {
-  position: absolute;
-  top: 1px;
-  right: 2px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--mini-tone);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--mini-tone) 65%, transparent);
-  animation: trkSatFloat 2.2s ease-in-out infinite;
-}
-
-.trk-mini-tool-copy {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.trk-mini-tool-name {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ops-text);
-  font-family: var(--ops-mono);
-  font-size: 9.5px;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.trk-mini-tool-name svg {
-  flex: none;
-  color: var(--mini-tone);
-}
-
-.trk-mini-tool-name span {
-  margin-left: 2px;
-  color: var(--ops-text-4);
-  font-family: var(--ops-sans);
-  font-size: 8.5px;
-  font-weight: 500;
-}
-
-.trk-mini-tool-draft {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-  max-height: 72px;
-  overflow: hidden;
-  padding: 6px 7px;
-  border: 0.5px solid var(--trk-border-soft);
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--trk-editor-bg) 80%, transparent);
-  color: var(--ops-text-2);
-  font-family: var(--ops-mono);
-  font-size: 9px;
-  line-height: 1.5;
-}
-
-.trk-mini-tool-draft code {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.trk-mini-tool-draft .trk-prompt {
-  flex: none;
-  color: var(--mini-tone);
-}
-
-.trk-mini-tool-progress {
-  position: relative;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--ops-text) 7%, transparent);
-}
-
-.trk-mini-tool-progress span {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -45%;
-  width: 45%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, transparent, var(--mini-tone), transparent);
-  animation: trkMiniProgress 1.7s ease-in-out infinite;
-}
-
-.trk-mini-thinking,
 .trk-mini-empty {
   display: flex;
   flex-direction: column;
@@ -4137,22 +3823,6 @@ export const TRACK_STYLES = `
   text-align: center;
 }
 
-.trk-mini-thinking-dots {
-  display: flex;
-  gap: 4px;
-}
-
-.trk-mini-thinking-dots span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--mini-tone);
-  animation: trkMiniBounce 1.2s ease-in-out infinite;
-}
-
-.trk-mini-thinking-dots span:nth-child(2) { animation-delay: 0.15s; }
-.trk-mini-thinking-dots span:nth-child(3) { animation-delay: 0.3s; }
-
 .trk-mini-empty-orb {
   display: grid;
   place-items: center;
@@ -4162,115 +3832,6 @@ export const TRACK_STYLES = `
   border-radius: 11px;
   background: color-mix(in srgb, var(--ops-text) 4%, transparent);
   color: var(--ops-text-4);
-}
-
-.trk-mini-operation {
-  height: 100%;
-  overflow: auto;
-  padding: 10px 11px;
-  scrollbar-width: thin;
-}
-
-.trk-mini-op-main {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.trk-mini-op-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--mini-tone) 14%, transparent);
-  color: var(--mini-tone);
-}
-
-.trk-mini-op-copy {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.trk-mini-op-title {
-  overflow: hidden;
-  color: var(--ops-text);
-  font-size: 11px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.trk-mini-op-target {
-  overflow: hidden;
-  color: var(--ops-text-4);
-  font-family: var(--ops-mono);
-  font-size: 8.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.trk-mini-op-output {
-  max-height: 116px;
-  margin: 8px 0 0;
-  overflow: auto;
-  padding: 7px 8px;
-  border: 0.5px solid var(--trk-border-soft);
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--trk-panel-bg) 68%, var(--trk-editor-bg));
-  color: var(--ops-text-2);
-  font-family: var(--ops-mono);
-  font-size: 9px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.trk-mini-wait {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  color: var(--ops-text-3);
-  font-size: 9.5px;
-}
-
-.trk-mini-muted {
-  color: var(--ops-text-4);
-  font-size: 9.5px;
-  font-style: italic;
-}
-
-.trk-mini-jump {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 7px;
-  border: 0.5px solid color-mix(in srgb, var(--ops-accent) 40%, var(--trk-border));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--trk-panel-bg) 92%, var(--ops-accent) 8%);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-  color: var(--ops-accent);
-  font-family: var(--ops-sans);
-  font-size: 8.5px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.trk-mini-jump:hover {
-  background: var(--ops-hover);
 }
 
 .trk-mini-foot {
@@ -4332,6 +3893,305 @@ export const TRACK_STYLES = `
 
 .trk-mini-focus svg {
   transform: rotate(-90deg);
+}
+
+/* ── Trace 0.6: the mini windows host the real live TraceStage ─────────── */
+
+.trk-mini-viewport > .trk-stage {
+  height: 100%;
+  animation: none;
+}
+
+.trk-mini-viewport .trk-tabs,
+.trk-mini-viewport .trk-editor-foot {
+  display: none;
+}
+
+.trk-mini-viewport .trk-meta {
+  flex: none;
+  height: 25px;
+  min-height: 25px;
+  gap: 5px;
+  padding: 0 8px;
+}
+
+.trk-mini-viewport .trk-breadcrumbs,
+.trk-mini-viewport .trk-crumb {
+  font-size: 8.5px;
+}
+
+.trk-mini-viewport .trk-sync {
+  font-size: 8px;
+}
+
+.trk-mini-viewport .trk-view-toggle {
+  height: 18px;
+  padding: 0 4px;
+  font-size: 8px;
+}
+
+.trk-mini-viewport .trk-view-toggle span,
+.trk-mini-viewport .trk-lang-badge {
+  display: none;
+}
+
+.trk-mini-viewport .trk-writing {
+  gap: 6px;
+  padding: 4px 7px;
+}
+
+.trk-mini-viewport .trk-writing-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}
+
+.trk-mini-viewport .trk-writing-icon svg {
+  width: 11px;
+  height: 11px;
+}
+
+.trk-mini-viewport .trk-writing-title {
+  font-size: 9px;
+}
+
+.trk-mini-viewport .trk-writing-title b {
+  font-size: 8px;
+}
+
+.trk-mini-viewport .trk-writing-sub {
+  font-size: 8px;
+}
+
+.trk-mini-viewport .trk-writing-meter {
+  display: none;
+}
+
+.trk-mini-viewport .trk-editor-stage .trk-scroll {
+  padding: 4px 0 12px;
+}
+
+.trk-mini-viewport .trk-lines {
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.trk-mini-viewport .trk-line {
+  min-height: 16px;
+}
+
+.trk-mini-viewport .trk-ln {
+  width: 30px;
+  padding-right: 5px;
+  font-size: 8px;
+}
+
+.trk-mini-viewport .trk-sign {
+  width: 12px;
+  font-size: 9px;
+}
+
+.trk-mini-viewport .trk-src {
+  padding-right: 10px;
+}
+
+.trk-mini-viewport .trk-line--hunk,
+.trk-mini-viewport .trk-line--skip {
+  min-height: 18px;
+  margin: 3px 0;
+  padding: 1px 7px;
+  font-size: 8px;
+}
+
+.trk-mini-viewport .trk-jump {
+  right: 6px;
+  bottom: 6px;
+  height: 21px;
+  padding: 0 7px;
+  font-size: 8.5px;
+}
+
+.trk-mini-viewport .trk-console-scroll {
+  padding: 7px 7px 12px;
+}
+
+.trk-mini-viewport .trk-console-card {
+  border-radius: 6px;
+  font-size: 9.5px;
+  line-height: 1.55;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.trk-mini-viewport .trk-console-chrome {
+  gap: 5px;
+  padding: 6px 8px;
+  font-size: 8px;
+}
+
+.trk-mini-viewport .trk-console-card .trk-console-prompt {
+  padding: 8px 9px 0;
+}
+
+.trk-mini-viewport .trk-console-card .trk-console-output {
+  margin: 7px 9px 0;
+  padding: 7px 0 11px;
+}
+
+.trk-mini-viewport .trk-console-card .trk-console-wait,
+.trk-mini-viewport .trk-console-card .trk-console-empty {
+  margin: 8px 9px 0;
+  padding: 7px 0 11px;
+}
+
+.trk-mini-viewport .trk-tool-body {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 9px 10px 10px;
+}
+
+.trk-mini-viewport .trk-tool-hero {
+  gap: 10px;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-tool-orb {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--trk-tool-accent) 5%, transparent),
+    0 8px 18px color-mix(in srgb, var(--trk-tool-accent) 16%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-tool-orb::before {
+  inset: 8px;
+  border-radius: 10px;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-orb-ring {
+  border-radius: 20px;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-orb-ring--outer {
+  inset: -6px;
+  border-radius: 21px;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-orb-ring--inner {
+  inset: 4px;
+  border-radius: 12px;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-orb-core {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-orb-core svg {
+  width: 16px;
+  height: 16px;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-orb-sat {
+  display: none;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-kicker {
+  gap: 4px;
+  font-size: 7.5px;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-kicker-dot {
+  width: 4px;
+  height: 4px;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-tool-title {
+  margin-top: 3px;
+  font-size: 14px;
+}
+
+.trk-mini-viewport .trk-tool-pills {
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.trk-mini-viewport .trk-tool-stage .trk-tool-name-pill {
+  padding: 3px 6px;
+  font-size: 8.5px;
+}
+
+.trk-mini-viewport .trk-tool-kind-pill,
+.trk-mini-viewport .trk-tool-clock {
+  height: 18px;
+  font-size: 8px;
+}
+
+.trk-mini-viewport .trk-tool-kind-pill {
+  padding: 0 6px;
+}
+
+.trk-mini-viewport .trk-tool-terminal {
+  border-radius: 7px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.trk-mini-viewport .trk-tool-terminal-head {
+  gap: 5px;
+  padding: 6px 8px;
+  font-size: 8px;
+}
+
+.trk-mini-viewport .trk-tool-terminal-body {
+  min-height: 54px;
+  max-height: 96px;
+  padding: 7px 9px;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.trk-mini-viewport .trk-tool-terminal-foot,
+.trk-mini-viewport .trk-tool-steps {
+  display: none;
+}
+
+.trk-mini-viewport .trk-prose-wrap {
+  padding: 10px 10px 16px;
+}
+
+.trk-mini-viewport .trk-prose-paper {
+  padding: 10px 11px 12px;
+  border-radius: 7px;
+}
+
+.trk-mini-viewport .trk-prose-text,
+.trk-mini-viewport .trk-prose-stage.is-thinking .trk-prose-text {
+  font-size: 10.5px;
+  line-height: 1.65;
+}
+
+.trk-mini-viewport .trk-thinking-body {
+  padding: 16px 14px 20px;
+}
+
+.trk-mini-viewport .trk-thinking-body .trk-tool-title {
+  font-size: 15px;
+}
+
+.trk-mini-viewport .trk-thinking-body p {
+  font-size: 10px;
+}
+
+.trk-mini-viewport .trk-generic-body {
+  padding: 14px 14px 18px;
+}
+
+.trk-mini-viewport .trk-generic-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 8px;
+  border-radius: 12px;
 }
 
 .trk-overview-empty {
@@ -4447,7 +4307,7 @@ export const TRACK_STYLES = `
   .trk-overview-metric-value { font-size: 17px; }
   .trk-agent-grid { grid-template-columns: 1fr; }
   .trk-mini-grid { grid-template-columns: 1fr; }
-  .trk-mini-viewport { height: 184px; }
+  .trk-mini-viewport { height: 272px; }
   .trk-feed-agent { width: 72px; }
   .trk-feed-time { display: none; }
   .trk-feed-cat { display: none; }
@@ -4468,7 +4328,7 @@ export const TRACK_STYLES = `
   .trk-agent-chip-count { display: none; }
   .trk-agent-chip-name { max-width: 86px; }
   .trk-mini-head { padding: 8px 8px 7px 10px; }
-  .trk-mini-viewport { height: 176px; }
+  .trk-mini-viewport { height: 252px; }
   .trk-mini-stats { gap: 2px 6px; }
   .trk-mini-sub { font-size: 8px; }
   .trk-feed-agent { width: 62px; }
@@ -4482,33 +4342,12 @@ export const TRACK_STYLES = `
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .trk-tool-ambient i,
-  .trk-orb-ring,
-  .trk-orb-sweep,
-  .trk-orb-core,
-  .trk-orb-sat,
-  .trk-kicker-dot,
-  .trk-overview-signal,
-  .trk-overview-orbit,
-  .trk-overview-core,
-  .trk-overview-satellite,
-  .trk-agent-card.is-running::after,
-  .trk-agent-window::after,
-  .trk-agent-window.is-running .trk-agent-avatar,
-  .trk-agent-avatar,
-  .trk-mini-state.is-live > i,
-  .trk-mini-orb-ring,
-  .trk-mini-orb-core,
-  .trk-mini-orb-sat,
-  .trk-mini-tool-progress span,
-  .trk-mini-thinking-dots span,
-  .trk-agent-status.is-running .trk-agent-status-dot,
-  .trk-agent-chip.is-running .trk-agent-dot,
-  .trk-feed-status.is-running svg,
-  .trk-console-state.is-running i,
-  .trk-console-skeleton i,
-  .trk-console-scan {
+  .trk-root *,
+  .trk-root *::before,
+  .trk-root *::after {
     animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
 `

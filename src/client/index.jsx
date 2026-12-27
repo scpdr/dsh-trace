@@ -875,7 +875,7 @@ function LoadingView() {
   )
 }
 
-function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFollow, agentBar = null }) {
+function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFollow, agentBar = null, viewSwitch = null }) {
   const operations = Array.isArray(snapshot?.operations) ? snapshot.operations : EMPTY
   const turns = Array.isArray(snapshot?.turns) ? snapshot.turns : EMPTY
 
@@ -1194,7 +1194,7 @@ function TimelineView({ snapshot, mode, onModeChange, autoFollow, onToggleAutoFo
             <span className="brand-sub">{mode === 'track' ? '实时操作' : '操作时间线'}</span>
           </span>
         </div>
-        <ModeSwitch mode={mode} onModeChange={onModeChange} />
+        {viewSwitch ?? <ModeSwitch mode={mode} onModeChange={onModeChange} />}
         <span className={`live-badge ${stats.running > 0 ? 'is-live' : ''}`}>
           <span className="live-dot" />
           {stats.running > 0 ? 'LIVE' : 'IDLE'}
@@ -1491,7 +1491,9 @@ function TraceView({ sessions, sessionId }) {
     const next = normalizeMode(nextMode)
     setMode(next)
     writePref(PREF_MODE, next)
-  }, [])
+    // Choosing a focused lens from the team overview opens the root Agent.
+    setSelection((current) => (current === 'overview' || current === 'auto') ? sessionId : current)
+  }, [sessionId])
 
   const onToggleAutoFollow = useCallback(() => {
     const next = !autoFollow
@@ -1503,21 +1505,49 @@ function TraceView({ sessions, sessionId }) {
     setSelection(nextSelection)
   }, [])
 
+  const onOpenAgentFromOverview = useCallback((nextSelection) => {
+    setSelection(nextSelection)
+    if (mode !== 'track') {
+      setMode('track')
+      writePref(PREF_MODE, 'track')
+    }
+  }, [mode])
+
+  const onShowOverview = useCallback(() => {
+    setSelection('overview')
+  }, [])
+
+  const hasTeam = agents.length > 1
   const agentBar = agents.length > 1
     ? <AgentSwitcher agents={agents} active={effective} onSelect={onSelectAgent} />
     : null
+  const viewSwitch = (
+    <ModeSwitch
+      mode={mode}
+      onModeChange={onModeChange}
+      showOverview={hasTeam}
+      onOverview={onShowOverview}
+    />
+  )
 
   if (effective === 'overview') {
     return (
       <AgentOverview
         sessions={sessions}
         agents={agents}
-        mode={mode}
-        onModeChange={onModeChange}
+        viewSwitch={(
+          <ModeSwitch
+            mode={mode}
+            onModeChange={onModeChange}
+            showOverview
+            onOverview={onShowOverview}
+            overviewActive
+          />
+        )}
         autoFollow={autoFollow}
         onToggleAutoFollow={onToggleAutoFollow}
         active={effective}
-        onSelectAgent={onSelectAgent}
+        onSelectAgent={onOpenAgentFromOverview}
       />
     )
   }
@@ -1539,6 +1569,7 @@ function TraceView({ sessions, sessionId }) {
         autoFollow={autoFollow}
         onToggleAutoFollow={onToggleAutoFollow}
         agentBar={agentBar}
+        viewSwitch={viewSwitch}
       />
     )
   }
@@ -1551,6 +1582,7 @@ function TraceView({ sessions, sessionId }) {
       autoFollow={autoFollow}
       onToggleAutoFollow={onToggleAutoFollow}
       agentBar={agentBar}
+      viewSwitch={viewSwitch}
     />
   )
 }

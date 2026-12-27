@@ -61,7 +61,10 @@ export function useAgentUniverse(sessions, rootId, rootSnapshot, focusedId, focu
   return { list, agents }
 }
 
-/** Compact team switcher shown under the top bar of every Trace view. */
+/**
+ * Compact Agent switcher shown under the top bar of the focused views.
+ * Team overview lives in the top-level view switch, never as an Agent chip.
+ */
 export function AgentSwitcher({ agents, active, onSelect }) {
   const list = Array.isArray(agents) ? agents : []
   if (list.length <= 1) return null
@@ -73,16 +76,6 @@ export function AgentSwitcher({ agents, active, onSelect }) {
         <span className="trk-agentbar-total">{list.length}</span>
       </span>
       <div className="trk-agentbar-chips">
-        <button
-          type="button"
-          className={`trk-agent-chip trk-agent-chip-overview ${active === 'overview' ? 'is-active' : ''}`}
-          aria-pressed={active === 'overview'}
-          title="查看全部 Agent 的总览"
-          onClick={() => onSelect('overview')}
-        >
-          <TrackIcon name="ops" size={12} />
-          <span className="trk-agent-chip-name">总览</span>
-        </button>
         {list.map((agent) => (
           <button
             key={agent.id}
@@ -181,8 +174,7 @@ function AgentMiniWindow({ agent, sessions, autoFollow, onEnableFollow, onFocus 
 export function AgentOverview({
   sessions,
   agents,
-  mode,
-  onModeChange,
+  viewSwitch = null,
   autoFollow,
   onToggleAutoFollow,
   active,
@@ -193,10 +185,7 @@ export function AgentOverview({
   const enableFollow = () => {
     if (!autoFollow) onToggleAutoFollow?.()
   }
-  const focusAgent = (id) => {
-    if (id !== 'overview' && mode !== 'track') onModeChange?.('track')
-    onSelectAgent(id)
-  }
+  const focusAgent = (id) => onSelectAgent(id)
 
   return (
     <div className="root trk-root trk-overview" data-ops-root="">
@@ -208,6 +197,7 @@ export function AgentOverview({
             <span className="brand-sub">Agent 总览</span>
           </span>
         </div>
+        {viewSwitch}
         <span className={`live-badge ${team.runningAgents > 0 ? 'is-live' : ''}`}>
           <span className="live-dot" />
           {team.runningAgents > 0 ? 'LIVE' : 'IDLE'}

@@ -116,15 +116,40 @@ export function TrackIcon({ name, size = 14, strokeWidth = 1.7, className }) {
   )
 }
 
-/** Compact segmented switch used in both Ops top bars. */
-export function ModeSwitch({ mode, onModeChange }) {
+/**
+ * The three top-level Trace lenses: team overview, live editor and timeline.
+ * The overview entry is opt-in so a single-Agent session keeps the original
+ * two-tab switch.
+ */
+export function ModeSwitch({
+  mode,
+  onModeChange,
+  showOverview = false,
+  onOverview,
+  overviewActive = false,
+}) {
+  const trackActive = !overviewActive && mode === 'track'
+  const timelineActive = !overviewActive && mode === 'timeline'
   return (
     <div className="trk-mode" role="tablist" aria-label="Trace 视图">
+      {showOverview && (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={overviewActive}
+          className={`trk-mode-btn ${overviewActive ? 'is-active' : ''}`}
+          title="全部 Agent 的实时小窗"
+          onClick={() => onOverview?.()}
+        >
+          <TrackIcon name="agent" size={12} />
+          <span>总览</span>
+        </button>
+      )}
       <button
         type="button"
         role="tab"
-        aria-selected={mode === 'track'}
-        className={`trk-mode-btn ${mode === 'track' ? 'is-active' : ''}`}
+        aria-selected={trackActive}
+        className={`trk-mode-btn ${trackActive ? 'is-active' : ''}`}
         title="实时代码流"
         onClick={() => onModeChange('track')}
       >
@@ -134,8 +159,8 @@ export function ModeSwitch({ mode, onModeChange }) {
       <button
         type="button"
         role="tab"
-        aria-selected={mode === 'timeline'}
-        className={`trk-mode-btn ${mode === 'timeline' ? 'is-active' : ''}`}
+        aria-selected={timelineActive}
+        className={`trk-mode-btn ${timelineActive ? 'is-active' : ''}`}
         title="完整操作时间线"
         onClick={() => onModeChange('timeline')}
       >
@@ -342,6 +367,29 @@ export function useLiveTrack(sessions, sessionId) {
 
 /* ── Smooth typewriter reveal ──────────────────────────────────────────── */
 
+function prefersReducedMotion() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(prefersReducedMotion)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setReduced(query.matches)
+    update()
+    if (typeof query.addEventListener === 'function') query.addEventListener('change', update)
+    else if (typeof query.addListener === 'function') query.addListener(update)
+    return () => {
+      if (typeof query.removeEventListener === 'function') query.removeEventListener('change', update)
+      else if (typeof query.removeListener === 'function') query.removeListener(update)
+    }
+  }, [])
+  return reduced
+}
+
 /**
  * Let newly arrived characters trail behind the network stream for a moment.
  * A steady human-ish pace is used for short deltas; larger backlogs catch up
@@ -349,6 +397,7 @@ export function useLiveTrack(sessions, sessionId) {
  * shown immediately on mount (we only animate what just arrived).
  */
 function useTypewriterCount(targetLength, active, resetKey) {
+  const reduceMotion = usePrefersReducedMotion()
   const length = Number.isFinite(targetLength) ? Math.max(0, Math.floor(targetLength)) : 0
   const lengthRef = useRef(length)
   lengthRef.current = length
@@ -372,7 +421,7 @@ function useTypewriterCount(targetLength, active, resetKey) {
   }, [reveal.key, resetKey])
 
   useEffect(() => {
-    if (!active) {
+    if (!active || reduceMotion) {
       if (frameRef.current) {
         window.cancelAnimationFrame(frameRef.current)
         frameRef.current = 0
@@ -420,9 +469,9 @@ function useTypewriterCount(targetLength, active, resetKey) {
         frameRef.current = 0
       }
     }
-  }, [active, length, resetKey])
+  }, [active, length, resetKey, reduceMotion])
 
-  return active ? count : length
+  return active && !reduceMotion ? count : length
 }
 
 function useTypewriterText(target, active, resetKey = '') {
@@ -716,7 +765,7 @@ function FileStage({ stage, isStreaming, autoFollow, onEnableFollow }) {
     if (!autoFollow) onEnableFollow?.()
     atBottomRef.current = true
     setAtBottom(true)
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    el.scrollTo({ top: el.scrollHeight, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }
 
   let writing = null
@@ -1072,7 +1121,7 @@ function ConsoleStage({ stage, autoFollow, onEnableFollow }) {
           if (!autoFollow) onEnableFollow?.()
           atBottomRef.current = true
           setAtBottom(true)
-          scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+          scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
         }}>
           <TrackIcon name="arrowDown" size={12} /> {autoFollow ? '跳到最新输出' : '回到末尾并跟随'}
         </button>
@@ -1190,7 +1239,7 @@ function ProseStage({ stage, autoFollow }) {
         <button type="button" className="trk-jump trk-jump--console" onClick={() => {
           atBottomRef.current = true
           setAtBottom(true)
-          scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+          scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
         }}>
           <TrackIcon name="arrowDown" size={12} /> 回到最新内容
         </button>
@@ -1219,6 +1268,47 @@ function ThinkingStage({ stage }) {
       </div>
     </section>
   )
+}
+
+/**
+ * One renderer for every live stage. Both the focused workspace and the
+ * per-Agent mini windows use this, so a mini window is the Agent's real trace
+ * (editor, terminal, tool stream, reasoning) rather than an activity summary.
+ */
+export function TraceStage({ stage, isStreaming = false, autoFollow = true, onEnableFollow }) {
+  if (!stage) return null
+  const key = stage.stageKey
+  switch (stage.kind) {
+    case 'file':
+      return (
+        <FileStage
+          key={key}
+          stage={stage}
+          isStreaming={isStreaming}
+          autoFollow={autoFollow}
+          onEnableFollow={onEnableFollow}
+        />
+      )
+    case 'tool':
+      return <DraftToolStage key={key} stage={stage} />
+    case 'console':
+      return (
+        <ConsoleStage
+          key={key}
+          stage={stage}
+          autoFollow={autoFollow}
+          onEnableFollow={onEnableFollow}
+        />
+      )
+    case 'operation':
+      return <OperationStage key={key} stage={stage} />
+    case 'prose':
+      return <ProseStage key={key} stage={stage} autoFollow={autoFollow} />
+    case 'thinking':
+      return <ThinkingStage key={key} stage={stage} />
+    default:
+      return null
+  }
 }
 
 /* ── Per-Agent mini traces for the team overview ─────────────────────────── */
@@ -1266,55 +1356,6 @@ function miniStageInfo(stage, presentation) {
   return { icon: 'other', tone: 'other', label: '等待操作' }
 }
 
-function useMiniScroll(autoFollow, resetKey, followSignal) {
-  const scrollRef = useRef(null)
-  const atBottomRef = useRef(true)
-  const [atBottom, setAtBottom] = useState(true)
-
-  useEffect(() => {
-    atBottomRef.current = true
-    setAtBottom(true)
-    const el = scrollRef.current
-    if (el) el.scrollTop = 0
-  }, [resetKey])
-
-  useEffect(() => {
-    if (!autoFollow || !atBottomRef.current) return undefined
-    const el = scrollRef.current
-    if (!el) return undefined
-    const raf = window.requestAnimationFrame(() => {
-      el.scrollTop = el.scrollHeight
-    })
-    return () => window.cancelAnimationFrame(raf)
-  }, [autoFollow, resetKey, followSignal])
-
-  const onScroll = () => {
-    const el = scrollRef.current
-    if (!el) return
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 24
-    atBottomRef.current = near
-    setAtBottom(near)
-  }
-
-  const jumpToBottom = () => {
-    atBottomRef.current = true
-    setAtBottom(true)
-    const el = scrollRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }
-
-  return { scrollRef, atBottom, onScroll, jumpToBottom }
-}
-
-function MiniJump({ autoFollow, onJump }) {
-  return (
-    <button type="button" className="trk-mini-jump" title={autoFollow ? '回到最新位置' : '回到末尾并重新开启自动跟随'} onClick={onJump}>
-      <TrackIcon name="arrowDown" size={11} />
-      {autoFollow ? '回到最新' : '回到末尾并跟随'}
-    </button>
-  )
-}
-
 function MiniEmpty({ hasSnapshot = true, waiting = false }) {
   return (
     <div className="trk-mini-empty">
@@ -1322,177 +1363,6 @@ function MiniEmpty({ hasSnapshot = true, waiting = false }) {
       <span>{waiting ? '等待模型下一步' : hasSnapshot ? '尚无操作 · 等待开始工作' : '正在连接该 Agent 的会话…'}</span>
     </div>
   )
-}
-
-function MiniFileStage({ stage, isStreaming, autoFollow, onEnableFollow }) {
-  const files = Array.isArray(stage.files) ? stage.files : EMPTY
-  const file = files[files.length - 1] ?? null
-  const lang = useMemo(() => languageForPath(file?.path), [file?.path])
-  const { rows, added, removed } = useMemo(
-    () => displayRowsFor(file, isStreaming && Boolean(file)),
-    [file, isStreaming],
-  )
-  const last = rows[rows.length - 1]
-  const followSignal = last ? `${rows.length}:${last.type}:${last.text?.length ?? 0}:${last.trailing ? 't' : ''}` : '0'
-  const { scrollRef, atBottom, onScroll, jumpToBottom } = useMiniScroll(autoFollow, file?.key ?? '', followSignal)
-
-  if (!file) return <MiniEmpty />
-  const jump = () => {
-    if (!autoFollow) onEnableFollow?.()
-    jumpToBottom()
-  }
-
-  return (
-    <div className="trk-mini-file">
-      <div className="trk-mini-file-head">
-        <span className={fileGlyphClass(lang)}>{lang.short}</span>
-        <span className="trk-mini-file-name" title={file.path || ''}>{baseName(file.path)}</span>
-        {files.length > 1 && <span className="trk-mini-file-count">{files.length} 文件</span>}
-        <span className="trk-mini-file-stat is-add">+{added}</span>
-        <span className="trk-mini-file-stat is-del">−{removed}</span>
-      </div>
-      <div className="trk-mini-scroll trk-mini-code" ref={scrollRef} onScroll={onScroll}>
-        <CodeRows rows={rows} lang={lang} showOldGutter={false} isStreaming={isStreaming} wrap />
-      </div>
-      {!atBottom && <MiniJump autoFollow={autoFollow} onJump={jump} />}
-    </div>
-  )
-}
-
-function MiniConsoleStage({ stage, isStreaming, autoFollow, onEnableFollow }) {
-  const op = stage.op
-  const running = isStreaming || op?.status === 'running'
-  const output = typeof op?.output === 'string' ? op.output : ''
-  const tail = output.length > 5000 ? output.slice(-5000) : output
-  const followSignal = `${tail.length}:${tail.charCodeAt(tail.length - 1) || 0}`
-  const { scrollRef, atBottom, onScroll, jumpToBottom } = useMiniScroll(autoFollow, op?.id || '', followSignal)
-  const jump = () => {
-    if (!autoFollow) onEnableFollow?.()
-    jumpToBottom()
-  }
-
-  return (
-    <div className={`trk-mini-console ${running ? 'is-running' : ''} ${op?.status === 'error' ? 'is-error' : ''}`}>
-      <div className="trk-mini-scroll trk-mini-console-body" ref={scrollRef} onScroll={onScroll}>
-        {op?.command && (
-          <div className="trk-mini-console-cmd">
-            <span className="trk-prompt">❯</span>
-            <code>{op.command}</code>
-          </div>
-        )}
-        {tail ? (
-          <pre className="trk-mini-console-text">{tail}{running && <span className="trk-caret" aria-hidden="true" />}</pre>
-        ) : running ? (
-          <div className="trk-mini-wait"><span className="spinner spinner--small" />进程运行中，等待输出…</div>
-        ) : (
-          <div className="trk-mini-muted">无输出</div>
-        )}
-      </div>
-      {!atBottom && <MiniJump autoFollow={autoFollow} onJump={jump} />}
-    </div>
-  )
-}
-
-function MiniToolStage({ stage }) {
-  const tool = stage.toolName || 'tool'
-  const visual = toolVisual(tool)
-  const draft = String(stage.command || stage.text || '')
-  const text = draft.length > 320 ? `${draft.slice(0, 320)}…` : draft
-  return (
-    <div className={`trk-mini-tool trk-mini-tool--${visual.tone}`}>
-      <div className="trk-mini-orb" aria-hidden="true">
-        <span className="trk-mini-orb-ring" />
-        <span className="trk-mini-orb-core"><TrackIcon name={visual.icon} size={17} strokeWidth={1.5} /></span>
-        <span className="trk-mini-orb-sat" />
-      </div>
-      <div className="trk-mini-tool-copy">
-        <div className="trk-mini-tool-name"><TrackIcon name={visual.icon} size={11} />{tool}<span>{visual.label}</span></div>
-        <div className="trk-mini-tool-draft">
-          {stage.command ? (
-            <><span className="trk-prompt">❯</span> <code>{text}</code></>
-          ) : text ? (
-            <code>{text}</code>
-          ) : (
-            <span className="trk-mini-muted">正在等待工具参数…</span>
-          )}
-          <span className="trk-caret" aria-hidden="true" />
-        </div>
-        <div className="trk-mini-tool-progress" aria-hidden="true"><span /></div>
-      </div>
-    </div>
-  )
-}
-
-function MiniProseStage({ stage, autoFollow, onEnableFollow }) {
-  const fullText = stage.text || ''
-  const text = fullText.length > 4000 ? fullText.slice(-4000) : fullText
-  const followSignal = `${text.length}:${text.charCodeAt(text.length - 1) || 0}`
-  const { scrollRef, atBottom, onScroll, jumpToBottom } = useMiniScroll(autoFollow, stage.stageKey || '', followSignal)
-  const jump = () => {
-    if (!autoFollow) onEnableFollow?.()
-    jumpToBottom()
-  }
-  return (
-    <div className={`trk-mini-prose ${stage.thinking ? 'is-thinking' : ''}`}>
-      <div className="trk-mini-scroll trk-mini-prose-body" ref={scrollRef} onScroll={onScroll}>
-        {text ? (
-          <p>{text}<span className="trk-caret trk-caret--after" aria-hidden="true" /></p>
-        ) : (
-          <span className="trk-mini-muted">{stage.thinking ? '正在推理…' : '正在组织回复…'}</span>
-        )}
-      </div>
-      {!atBottom && <MiniJump autoFollow={autoFollow} onJump={jump} />}
-    </div>
-  )
-}
-
-function MiniThinkingStage({ stage }) {
-  return (
-    <div className="trk-mini-thinking">
-      <div className="trk-mini-thinking-dots" aria-hidden="true"><span /><span /><span /></div>
-      <span>{stage.title || '正在准备下一步'}</span>
-    </div>
-  )
-}
-
-function MiniOperationStage({ stage }) {
-  const op = stage.op
-  const target = opTarget(op)
-  const output = typeof op?.output === 'string' ? op.output : ''
-  const tail = output.length > 900 ? output.slice(-900) : output
-  const running = op?.status === 'running'
-  return (
-    <div className="trk-mini-operation">
-      <div className="trk-mini-op-main">
-        <span className={`trk-mini-op-icon trk-mini-op-icon--${op?.category || 'other'}`}><TrackIcon name={opIconName(op)} size={14} /></span>
-        <div className="trk-mini-op-copy">
-          <span className="trk-mini-op-title">{op?.title || '操作'}</span>
-          {target && <span className="trk-mini-op-target" title={target}>{target}</span>}
-        </div>
-      </div>
-      {tail && <pre className="trk-mini-op-output">{tail}</pre>}
-      {running && !tail && <div className="trk-mini-wait"><span className="spinner spinner--small" />正在等待结果…</div>}
-    </div>
-  )
-}
-
-function MiniStageBody({ stage, isStreaming, autoFollow, onEnableFollow, hasSnapshot, waiting }) {
-  switch (stage.kind) {
-    case 'file':
-      return <MiniFileStage key={stage.stageKey} stage={stage} isStreaming={isStreaming} autoFollow={autoFollow} onEnableFollow={onEnableFollow} />
-    case 'console':
-      return <MiniConsoleStage key={stage.stageKey} stage={stage} isStreaming={isStreaming} autoFollow={autoFollow} onEnableFollow={onEnableFollow} />
-    case 'tool':
-      return <MiniToolStage key={stage.stageKey} stage={stage} />
-    case 'prose':
-      return <MiniProseStage key={stage.stageKey} stage={stage} autoFollow={autoFollow} onEnableFollow={onEnableFollow} />
-    case 'thinking':
-      return <MiniThinkingStage key={stage.stageKey} stage={stage} />
-    case 'operation':
-      return <MiniOperationStage key={stage.stageKey} stage={stage} />
-    default:
-      return <MiniEmpty hasSnapshot={hasSnapshot} waiting={waiting} />
-  }
 }
 
 /**
@@ -1520,6 +1390,7 @@ export function AgentMiniTrace({
   const isError = stage.op?.status === 'error'
   const activity = isError ? 'ERROR' : presentation.activity
   const live = presentation.activity !== 'IDLE' || isStreaming
+  const hasStage = stage.kind !== 'none'
 
   return (
     <div className={`trk-mini-trace trk-mini-trace--${stage.kind}`} data-tone={info.tone} aria-label={info.label}>
@@ -1534,14 +1405,16 @@ export function AgentMiniTrace({
         </span>
       </div>
       <div className="trk-mini-viewport">
-        <MiniStageBody
-          stage={stage}
-          isStreaming={isStreaming}
-          autoFollow={autoFollow}
-          onEnableFollow={onEnableFollow}
-          hasSnapshot={hasSnapshot}
-          waiting={presentation.waitingForModel}
-        />
+        {hasStage ? (
+          <TraceStage
+            stage={stage}
+            isStreaming={isStreaming}
+            autoFollow={autoFollow}
+            onEnableFollow={onEnableFollow}
+          />
+        ) : (
+          <MiniEmpty hasSnapshot={hasSnapshot} waiting={presentation.waitingForModel} />
+        )}
       </div>
     </div>
   )
@@ -1629,6 +1502,7 @@ export function TrackView({
   autoFollow,
   onToggleAutoFollow,
   agentBar = null,
+  viewSwitch = null,
 }) {
   const { store, version, connected } = useLiveTrack(sessions, sessionId)
   const operations = Array.isArray(snapshot?.operations) ? snapshot.operations : EMPTY
@@ -1644,6 +1518,8 @@ export function TrackView({
   const waitingForModel = presentation.waitingForModel
 
   const isBusy = runningCount > 0 || (live && liveStage.kind !== 'prose' && liveStage.kind !== 'thinking')
+  const isStreaming = Boolean(stage.attemptId) || stage.op?.status === 'running'
+  const enableFollow = () => { if (!autoFollow) onToggleAutoFollow?.() }
   useEffect(() => {
     if (!isBusy && !(live && liveStage.kind === 'prose')) return undefined
     setNow(Date.now())
@@ -1675,7 +1551,7 @@ export function TrackView({
           <span className="brand-sub">实时操作</span>
         </span>
       </div>
-      <ModeSwitch mode={mode} onModeChange={onModeChange} />
+      {viewSwitch ?? <ModeSwitch mode={mode} onModeChange={onModeChange} />}
       <span className={`live-badge ${isBusy || live ? 'is-live' : ''}`}>
         <span className="live-dot" />
         {badge}
@@ -1703,33 +1579,17 @@ export function TrackView({
       ) : (
         <>
           <div className="trk-workspace">
-            {stage.kind === 'file' ? (
-              <FileStage
-                key={stage.stageKey}
-                stage={stage}
-                isStreaming={Boolean(stage.attemptId) || stage.op?.status === 'running'}
-                autoFollow={autoFollow}
-                onEnableFollow={() => { if (!autoFollow) onToggleAutoFollow?.() }}
-              />
-            ) : stage.kind === 'tool' ? (
-              <DraftToolStage key={stage.stageKey} stage={stage} />
-            ) : stage.kind === 'console' ? (
-              <ConsoleStage
-                key={stage.stageKey}
-                stage={stage}
-                autoFollow={autoFollow}
-                onEnableFollow={() => { if (!autoFollow) onToggleAutoFollow?.() }}
-              />
-            ) : stage.kind === 'operation' ? (
-              <OperationStage key={stage.stageKey} stage={stage} />
-            ) : stage.kind === 'prose' ? (
-              <ProseStage key={stage.stageKey} stage={stage} autoFollow={autoFollow} />
-            ) : stage.kind === 'thinking' ? (
-              <ThinkingStage key={stage.stageKey} stage={stage} />
-            ) : (
+            {stage.kind === 'none' ? (
               <div className="trk-empty-wrap">{emptyState ?? (
                 <div className="trk-wait trk-wait--full">等待智能体开始操作</div>
               )}</div>
+            ) : (
+              <TraceStage
+                stage={stage}
+                isStreaming={isStreaming}
+                autoFollow={autoFollow}
+                onEnableFollow={enableFollow}
+              />
             )}
           </div>
 

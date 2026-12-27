@@ -113,6 +113,14 @@ Agent 干活时，过程通常淹没在很长的对话里：命令滚过去了�
 - DSH Desktop **0.3.0-rc.5**（Windows 实测；使用该版本的 sidebar-right、session projection 与 session list API）
 - Node.js 22+ 与 npm（仅本地构建/测试需要）
 
+### 从插件市场安装
+
+在 DSH Desktop 的 **插件市场（dshmarket）** 中搜索 **Trace** 并一键安装。市场条目来自社区精选目录 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)，收录后会自动出现在 dshmarket 中。
+
+### 从 GitHub Release 安装（免构建）
+
+从 [Releases](https://github.com/scpdr/dsh-trace/releases/latest) 下载最新的 `dsh-trace-*.tgz`。它是预构建的标准 npm 包 tarball：目录收录后 dshmarket 会直接提供一键安装；也可以解压后把 `package/` 目录作为本地插件 bundle 加载。
+
 ### 从源码安装到 DSH
 
 ```bash
@@ -262,13 +270,13 @@ npm run wrap    # 手动重新封装 lib/.client.raw.cjs → lib/client.js
 
 发布前检查清单：
 
-本次 0.4.0 发布已在 DSH Desktop 0.3.0-rc.5（Windows）中实测：多 Agent 总览、子 Agent 操作计数、专注切换、实时工具舞台与自动跟随改动。未勾选的条目仍属于待验证范围。
+0.4.x 系列已在 DSH Desktop 0.3.0-rc.5（Windows）中实测：多 Agent 总览、子 Agent 操作计数、专注切换、实时工具舞台与自动跟随改动。未勾选的条目仍属于待验证范围。
 
 - [x] `npm test` 通过（host 12 项 + track-model 16 项 + agents-model 9 项，共 37 项）
 - [x] `npm run build` 后 `lib/` 与源码一致；CI 状态见上方 badge
 - [x] 在 DSH Desktop 中重新加载插件，实际查看多 Agent 总览、子 Agent 实时计数与专注 reviewer 子 Agent
 - [ ] 浅色/深色主题、窄栏宽度与 `prefers-reduced-motion` 下的完整可读性回归
-- [x] `package.json` 版本号已更新并打 tag `v0.4.0`
+- [x] `package.json` 版本号已更新并打 tag `v0.4.1`
 
 ## 兼容性、隐私与限制
 
